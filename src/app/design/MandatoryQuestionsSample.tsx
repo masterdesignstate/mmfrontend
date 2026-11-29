@@ -1,8 +1,9 @@
 'use client';
 
-import Link from 'next/link';
 import type { ReactNode } from 'react';
 import OnboardingShell from '@/components/OnboardingShell';
+import MandatoryQuestionList from '@/components/MandatoryQuestionList';
+import { useQuestionMetadata } from '@/hooks/useQuestionMetadata';
 import { ETHNICITY, ONBOARDING_STEPS } from '@/constants/mandatoryQuestions';
 
 import { ETHNICITY_STEPS } from './useQuestionPreview';
@@ -84,45 +85,15 @@ function ListLayout() {
 }
 
 function CardsLayout({ ethnicityAnswered = false }: { ethnicityAnswered?: boolean }) {
+  const { answerCounts } = useQuestionMetadata();
   return (
-    <ol className="space-y-2">
-      {ONBOARDING_STEPS.map(step => {
-        const isEthnicity = step.number === ETHNICITY;
-        const answered = isEthnicity && ethnicityAnswered;
-        const row = (
-          <>
-            <div className="flex min-w-0 flex-1 items-start">
-              <span className="mr-1.5 shrink-0 text-xs text-gray-500 sm:mr-3 sm:text-sm">{step.number}.</span>
-              <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
-                <span className="text-sm text-gray-900 sm:text-base">{step.prompt}</span>
-                {answered && <span className="text-xs text-[#672DB7] sm:text-sm">✓ Answered</span>}
-              </div>
-            </div>
-            <svg
-              className={isEthnicity ? 'h-5 w-5 shrink-0 text-[#672DB7]' : 'hidden h-5 w-5 shrink-0 text-gray-300 sm:block'}
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-              aria-hidden="true"
-            >
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-            </svg>
-          </>
-        );
-        const classes = `flex items-center justify-between gap-2 rounded-lg border px-2.5 py-3 sm:gap-3 sm:px-4 sm:py-4 ${
-          answered ? 'border-[#672DB7] bg-purple-50' : 'border-gray-200 bg-white'
-        }`;
-        return (
-          <li key={step.number}>
-            {isEthnicity ? (
-              <Link href={ETHNICITY_STEPS} className={`${classes} hover:border-purple-300 hover:bg-purple-50`}>{row}</Link>
-            ) : (
-              <div className={classes}>{row}</div>
-            )}
-          </li>
-        );
-      })}
-    </ol>
+    <MandatoryQuestionList rows={ONBOARDING_STEPS.map(step => ({
+      number: step.number,
+      prompt: step.prompt,
+      answered: step.number === ETHNICITY && ethnicityAnswered,
+      count: answerCounts[step.number],
+      href: step.number === ETHNICITY ? ETHNICITY_STEPS : undefined,
+    }))} />
   );
 }
 

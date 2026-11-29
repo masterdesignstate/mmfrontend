@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import useSWR from 'swr';
+import { isMandatoryQuestionNumber } from '@/constants/mandatoryQuestions';
 import { getApiUrl, API_ENDPOINTS } from '@/config/api';
 
 const EMPTY_NUMBERS: number[] = [];
@@ -22,6 +23,12 @@ export function useQuestionMetadata() {
     [data?.distinct_question_numbers]
   );
 
+  const mandatoryQuestionNumbers = useMemo(
+    () => (data?.mandatory_question_numbers as number[] | undefined)
+      ?? questionNumbers.filter(isMandatoryQuestionNumber),
+    [data?.mandatory_question_numbers, questionNumbers]
+  );
+
   const answerCounts = useMemo(
     () => (data?.answer_counts || EMPTY_COUNTS) as Record<string, number>,
     [data?.answer_counts]
@@ -29,6 +36,7 @@ export function useQuestionMetadata() {
 
   return {
     questionNumbers,
+    mandatoryQuestionNumbers,
     totalQuestionGroups: data?.total_question_groups || 0,
     answerCounts,
     metadataError: error,

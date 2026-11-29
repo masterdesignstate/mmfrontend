@@ -38,7 +38,7 @@ async function fetchAllQuestionPages<T>(url: string): Promise<QuestionSetRespons
  * Pass `null` to skip the request entirely when the filter is off.
  */
 export function useQuestionSet<T extends { question_number: number | null }>(query: string | null) {
-  const { data, isLoading } = useSWR<QuestionSetResponse<T>>(
+  const { data, isLoading, error } = useSWR<QuestionSetResponse<T>>(
     query ? `${getApiUrl(API_ENDPOINTS.QUESTIONS)}?${query}&page_size=1000` : null,
     (url: string) => fetchAllQuestionPages<T>(url),
     { dedupingInterval: 60000, keepPreviousData: false }
@@ -60,5 +60,5 @@ export function useQuestionSet<T extends { question_number: number | null }>(que
     );
   }, [questions]);
 
-  return { questions, questionNumbers, isLoading };
+  return { questions, questionNumbers, isLoading, error };
 }

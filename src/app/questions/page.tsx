@@ -5,7 +5,8 @@ export const dynamic = 'force-dynamic';
 import React, { useState, useEffect, useLayoutEffect, useCallback, useRef } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { getApiUrl, API_ENDPOINTS, API_BASE_URL } from '@/config/api';
-import { isMandatoryQuestionNumber, MANDATORY_QUESTION_PROMPTS } from '@/constants/mandatoryQuestions';
+import { MANDATORY_QUESTION_PROMPTS } from '@/constants/mandatoryQuestions';
+import MandatoryQuestionList, { QuestionAnswerCount, type MandatoryQuestionRow } from '@/components/MandatoryQuestionList';
 import HamburgerMenu from '@/components/HamburgerMenu';
 import NavLogo from '@/components/NavLogo';
 import ProtectedPageGate from '@/components/ProtectedPageGate';
@@ -55,6 +56,26 @@ const createDefaultFilters = () => ({
 
 type QuestionsPageFilters = ReturnType<typeof createDefaultFilters>;
 type QuestionSortOption = 'randomized' | 'popular' | 'new' | 'number';
+type FilterChoice = ['questions', keyof QuestionsPageFilters['questions']] | ['tags', keyof QuestionsPageFilters['tags']];
+
+function mandatoryOnlyFilters() {
+  const filters = createDefaultFilters();
+  filters.questions.mandatory = true;
+  return filters;
+}
+
+function toggleFilter(filters: QuestionsPageFilters, ...[category, key]: FilterChoice): QuestionsPageFilters {
+  if (category === 'questions' && key === 'mandatory') {
+    return filters.questions.mandatory ? createDefaultFilters() : mandatoryOnlyFilters();
+  }
+
+  const next = filters.questions.mandatory ? createDefaultFilters() : filters;
+  if (category === 'questions') {
+    return { ...next, questions: { ...next.questions, [key]: !next.questions[key] } };
+  }
+
+  return { ...next, tags: { ...next.tags, [key]: !next.tags[key] } };
+}
 
 const FILTER_PILL =
   'inline-flex min-h-8 cursor-pointer items-center rounded-full border-2 px-3 py-1 text-sm font-medium leading-none transition-colors';
@@ -79,7 +100,7 @@ function FilterPills({
 }: {
   questions: QuestionsPageFilters['questions'];
   tags: QuestionsPageFilters['tags'];
-  onToggle: (category: 'questions' | 'tags', key: string) => void;
+  onToggle: (...choice: FilterChoice) => void;
 }) {
   return (
     <div className="flex flex-wrap gap-2">
@@ -153,7 +174,6 @@ function QuestionsPageContent() {
   const [userId, setUserId] = useState<string>('');
   const [showFilterModal, setShowFilterModal] = useState(false);
   const [showAskQuestionModal, setShowAskQuestionModal] = useState(false);
-  const [answerCounts, setAnswerCounts] = useState<Record<number, number>>({});
 
   // Ask Question Modal state
   const [questionText, setQuestionText] = useState('');
@@ -189,15 +209,11 @@ function QuestionsPageContent() {
     restoredPageNumberRef.current = 1;
     setCurrentPage(1);
   }, [setCurrentPage]);
-  const [totalPages, setTotalPages] = useState(1);
   const [totalQuestions, setTotalQuestions] = useState(0);
-  const [totalQuestionGroups, setTotalQuestionGroups] = useState(0);
   const [paginatedQuestions, setPaginatedQuestions] = useState<Question[]>([]);
   const [filteredQuestions, setFilteredQuestions] = useState<Question[]>([]);
-  const [allQuestionNumbers, setAllQuestionNumbers] = useState<number[]>([]);
   const [showSortDropdown, setShowSortDropdown] = useState(false);
-  /** Key of the card whose mandatory badge was tapped, so its legend is showing. */
-  const [sortOption, setSortOption] = useState<QuestionSortOption>('number');
+  const [sortOption, setSortOption] = useState<QuestionSortOption>('randomized');
   const [randomizedSortNonce, setRandomizedSortNonce] = useState(0);
   const sortButtonRef = useRef<HTMLButtonElement>(null);
   const sortDropdownRef = useRef<HTMLDivElement>(null);
@@ -214,7 +230,8 @@ function QuestionsPageContent() {
       const savedFilters = sessionStorage.getItem('questions_page_filters');
       if (savedFilters) {
         try {
-          return JSON.parse(savedFilters) as QuestionsPageFilters;
+          const saved = JSON.parse(savedFilters) as QuestionsPageFilters;
+          return saved.questions.mandatory ? mandatoryOnlyFilters() : saved;
         } catch (e) {
           console.error('Error parsing saved filters:', e);
         }
@@ -235,13 +252,44 @@ function QuestionsPageContent() {
   }, [filterParam]);
 
   const activeFilters = menuFilters ?? filters;
+  const mandatoryOnly = activeFilters.questions.mandatory;
+  const {
+    questionNumbers,
+    mandatoryQuestionNumbers,
+    answerCounts,
+    metadataLoading,
+    mutateMetadata,
+  } = useQuestionMetadata();
+  const mandatoryNumberSet = React.useMemo(() => new Set(mandatoryQuestionNumbers), [mandatoryQuestionNumbers]);
+  const allQuestionNumbers = React.useMemo(
+    () => questionNumbers.filter(number => !mandatoryNumberSet.has(number)),
+    [questionNumbers, mandatoryNumberSet]
+  );
+  const totalQuestionGroups = allQuestionNumbers.length;
+  const totalPages = Math.ceil(totalQuestionGroups / ROWS_PER_PAGE);
 
   // SWR hook — lightweight answered-question-numbers fetch (must be before filterPending)
   const { answeredQuestionNumbers, answeredLoading } = useAnsweredQuestions(userId || null);
   const { submittedQuestions, submittedQuestionNumbers } = useSubmittedQuestions<Question>(userId || null);
   // Fetched whole rather than read off the current page, which only ever holds ten numbers.
-  const { questions: mandatoryQuestions, questionNumbers: mandatoryQuestionNumbers, isLoading: mandatoryLoading } =
-    useQuestionSet<Question>(activeFilters.questions.mandatory ? 'is_mandatory=true' : null);
+  const { questions: mandatoryQuestions, isLoading: mandatoryLoading, error: mandatoryError } =
+    useQuestionSet<Question>(mandatoryOnly ? 'is_mandatory=true' : null);
+  const mandatoryRows = React.useMemo(() => {
+    const rows = new Map<number, MandatoryQuestionRow>();
+    const answered = new Set(answeredQuestionNumbers);
+    for (const question of mandatoryQuestions) {
+      const number = question.question_number;
+      if (!Number.isInteger(number) || rows.has(number)) continue;
+      rows.set(number, {
+        number,
+        prompt: MANDATORY_QUESTION_PROMPTS[number] ?? (question.group_name_text || question.text),
+        answered: answered.has(number) || question.is_answered,
+        count: answerCounts[number],
+        href: `/questions/${number}`,
+      });
+    }
+    return [...rows.values()].sort((a, b) => a.number - b.number);
+  }, [mandatoryQuestions, answeredQuestionNumbers, answerCounts]);
   const { questions: requiredFlagQuestions, questionNumbers: requiredFlagQuestionNumbers, isLoading: requiredFlagLoading } =
     useQuestionSet<Question>(activeFilters.questions.required ? 'is_required_for_match=true' : null);
   const activeTagNames = (Object.entries(activeFilters.tags) as [string, boolean][])
@@ -256,8 +304,8 @@ function QuestionsPageContent() {
   // Answered/unanswered are the only filters with a dedicated fetch of their own, so they
   // are the only ones whose data can still be in flight.
   const filterActive = activeFilters.questions.answered || activeFilters.questions.unanswered;
-  const filterPending = (filterActive && (answeredLoading || !filterFetchDone.current))
-    || (activeFilters.questions.mandatory && mandatoryLoading)
+  const filterPending = (filterActive && totalQuestionGroups > 0 && (answeredLoading || !filterFetchDone.current))
+    || (mandatoryOnly && mandatoryLoading)
     || (activeFilters.questions.required && requiredFlagLoading)
     || (tagQuery !== null && tagsLoading);
 
@@ -342,9 +390,9 @@ function QuestionsPageContent() {
   // Sync pendingFilters with filters when modal opens or when filters change externally
   useEffect(() => {
     if (showFilterModal) {
-      setPendingFilters(filters);
+      setPendingFilters(activeFilters);
     }
-  }, [showFilterModal, filters]);
+  }, [showFilterModal, activeFilters]);
 
   // --- SWR-powered data fetching (replaces manual fetch + sessionStorage cache) ---
   // Resolve user ID from localStorage
@@ -372,40 +420,17 @@ function QuestionsPageContent() {
     }
   }, [router]);
 
-  // SWR hooks — fire in parallel, cached across page navigations
-  const {
-    questionNumbers: swrQuestionNumbers,
-    totalQuestionGroups: swrTotalGroups,
-    answerCounts: swrAnswerCounts,
-    metadataLoading: swrMetadataLoading,
-    mutateMetadata,
-  } = useQuestionMetadata();
-
-  // Stable serialized key to prevent infinite re-render loops.
-  const metadataKey = JSON.stringify(swrQuestionNumbers);
-  const allQuestionNumbersKey = allQuestionNumbers.join(',');
-  const randomizedQuestionNumbers = React.useMemo(() => {
-    if (sortOption !== 'randomized' || allQuestionNumbers.length === 0) {
-      return [];
-    }
-
-    return shuffleQuestionNumbers(allQuestionNumbers);
-  }, [sortOption, allQuestionNumbersKey, randomizedSortNonce]);
-  const randomizedQuestionRank = React.useMemo(() => {
-    return new Map(randomizedQuestionNumbers.map((questionNumber, index) => [questionNumber, index]));
-  }, [randomizedQuestionNumbers]);
-
-  // Sync SWR metadata into existing state variables (bridges SWR → existing logic)
-  useEffect(() => {
-    if (swrQuestionNumbers.length > 0) {
-      timingLog('metadata synced', { questionCount: swrQuestionNumbers.length, totalGroups: swrTotalGroups });
-      setAllQuestionNumbers(swrQuestionNumbers);
-      setTotalQuestionGroups(swrTotalGroups);
-      setTotalPages(Math.ceil(swrTotalGroups / ROWS_PER_PAGE));
-      setAnswerCounts(swrAnswerCounts);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [metadataKey]);
+  const questionNumbersKey = allQuestionNumbers.join(',');
+  const randomizedQuestionNumbers = React.useMemo(
+    () => sortOption === 'randomized' && questionNumbersKey
+      ? shuffleQuestionNumbers(questionNumbersKey.split(',').map(Number))
+      : [],
+    [sortOption, questionNumbersKey, randomizedSortNonce]
+  );
+  const randomizedQuestionRank = React.useMemo(
+    () => new Map(randomizedQuestionNumbers.map((questionNumber, index) => [questionNumber, index])),
+    [randomizedQuestionNumbers]
+  );
 
   // Log when answered question numbers arrive
   useEffect(() => {
@@ -417,11 +442,11 @@ function QuestionsPageContent() {
   // Derive loading from metadata only — questions display as soon as metadata arrives.
   // Answered data loads in parallel and fills in when ready.
   useEffect(() => {
-    if (!swrMetadataLoading) {
+    if (!metadataLoading) {
       timingLog('SWR loading complete (metadata ready)');
       setLoading(false);
     }
-  }, [swrMetadataLoading, timingLog]);
+  }, [metadataLoading, timingLog]);
 
   // Click outside detection for sort dropdown
   useEffect(() => {
@@ -466,7 +491,7 @@ function QuestionsPageContent() {
 
   // Fetch questions for current page
   const fetchQuestionsForCurrentPage = React.useCallback(async () => {
-    if (allQuestionNumbers.length === 0) return;
+    if (mandatoryOnly || allQuestionNumbers.length === 0) return;
     const fetchStart = performance.now();
 
     // Sort question numbers based on sort option
@@ -582,7 +607,7 @@ function QuestionsPageContent() {
       lastFetchedQuestionNumbersRef.current = '';
       setError('Failed to load questions');
     }
-  }, [allQuestionNumbers, currentPage, sortOption, answerCounts, activeFilters, randomizedQuestionNumbers, timingLog]);
+  }, [mandatoryOnly, allQuestionNumbers, currentPage, sortOption, answerCounts, activeFilters, randomizedQuestionNumbers, timingLog]);
 
   // Effect to handle page changes (skip if using client-side filters since we do client-side pagination)
   useEffect(() => {
@@ -598,7 +623,7 @@ function QuestionsPageContent() {
   useEffect(() => {
     const term = searchTerm.trim();
 
-    if (!term) {
+    if (mandatoryOnly || !term) {
       setSearchResults([]);
       setIsSearching(false);
       return;
@@ -628,7 +653,7 @@ function QuestionsPageContent() {
         // 1) Server-side search first
         const serverResults: Question[] = [];
         try {
-          let nextUrl: string | null = `${getApiUrl(API_ENDPOINTS.QUESTIONS)}?search=${encodeURIComponent(activeTerm)}&page_size=500&include_unapproved=true&skip_user_answers=true`;
+          let nextUrl: string | null = `${getApiUrl(API_ENDPOINTS.QUESTIONS)}?search=${encodeURIComponent(activeTerm)}&page_size=500&is_mandatory=false&include_unapproved=true&skip_user_answers=true`;
           let page = 0;
           while (nextUrl && page < 10) { // safety limit
             const response: Response = await fetch(nextUrl, {
@@ -762,7 +787,7 @@ function QuestionsPageContent() {
       controller.abort();
       setIsSearching(false);
     };
-  }, [searchTerm, searchIndex, questions]);
+  }, [mandatoryOnly, searchTerm, searchIndex, questions]);
 
   // Filtering system functions
   const applyFilters = useCallback(() => {
@@ -776,19 +801,10 @@ function QuestionsPageContent() {
     }, {} as Record<number, Question[]>);
 
     // For "answered/unanswered" filters, we need to check ALL question numbers, not just current page
-    // For other filters (mandatory, required, submitted, tags), we can only check loaded questions
     const questionNumbers = Object.keys(allGroupedQuestions).map(Number);
     
     // Helper functions for filtering
-    const mandatorySet = new Set(mandatoryQuestionNumbers);
     const requiredFlagSet = new Set(requiredFlagQuestionNumbers);
-
-    const isQuestionMandatory = (questionNumber: number): boolean => {
-      if (mandatorySet.has(questionNumber)) return true;
-      const questionGroup = allGroupedQuestions[questionNumber];
-      if (!questionGroup || questionGroup.length === 0) return false;
-      return questionGroup[0].is_mandatory || false;
-    };
 
     const isQuestionAnswered = (questionNumber: number): boolean => {
       return answeredQuestionNumbers.includes(questionNumber);
@@ -843,14 +859,12 @@ function QuestionsPageContent() {
     // If filtering by answered/unanswered, we should check ALL question numbers, not just loaded ones
     // Otherwise, we can only filter the loaded questions
     // Every filter that is answered from a whole-account set rather than the loaded page.
-    // Without this the page's ten numbers were the only candidates, so "Mandatory" reported
-    // 10 of 14 and "Required" 10 of 15.
+    // Use the full catalog for the filters backed by account-wide data.
     const hasTagFilters = Object.values(activeFilters.tags).some(filter => filter);
     const widenToAllQuestions =
       activeFilters.questions.answered ||
       activeFilters.questions.unanswered ||
       activeFilters.questions.submitted ||
-      activeFilters.questions.mandatory ||
       activeFilters.questions.required;
 
     // Tag filters start from every question that has one of the selected tags, not from
@@ -861,7 +875,6 @@ function QuestionsPageContent() {
       ? Array.from(new Set([
           ...allQuestionNumbers,
           ...submittedQuestionNumbers,
-          ...mandatoryQuestionNumbers,
           ...requiredFlagQuestionNumbers,
         ]))
       : questionNumbers;
@@ -885,9 +898,6 @@ function QuestionsPageContent() {
       if (hasQuestionFilters) {
         passesQuestionFilters = false;
         
-        if (questionFilters.mandatory && isQuestionMandatory(questionNumber)) {
-          passesQuestionFilters = true;
-        }
         if (questionFilters.answered && isQuestionAnswered(questionNumber)) {
           passesQuestionFilters = true;
         }
@@ -939,7 +949,6 @@ function QuestionsPageContent() {
     // current page — so fold in the rows fetched for whichever filters are on.
     const extraRows = [
       ...(activeFilters.questions.submitted ? submittedQuestions : []),
-      ...(activeFilters.questions.mandatory ? mandatoryQuestions : []),
       ...(activeFilters.questions.required ? requiredFlagQuestions : []),
       ...(Object.values(activeFilters.tags).some(Boolean) ? taggedQuestions : []),
     ];
@@ -967,12 +976,12 @@ function QuestionsPageContent() {
     }
     // Note: currentPage is intentionally NOT in dependencies to avoid re-filtering on page change
     }, [activeFilters, questions, answeredQuestionNumbers, submittedQuestions, submittedQuestionNumbers,
-        mandatoryQuestions, mandatoryQuestionNumbers, requiredFlagQuestions, requiredFlagQuestionNumbers,
+        requiredFlagQuestions, requiredFlagQuestionNumbers,
         taggedQuestions, taggedQuestionNumbers, allQuestionNumbers]);
 
   // Fetch all questions when filtering by answered/unanswered (since we need ALL questions, not just current page)
   useEffect(() => {
-    if (searchTerm.trim()) {
+    if (mandatoryOnly || searchTerm.trim()) {
       return;
     }
 
@@ -1132,10 +1141,12 @@ function QuestionsPageContent() {
     };
 
     fetchFilteredQuestions();
-  }, [activeFilters.questions.answered, activeFilters.questions.unanswered, allQuestionNumbers.length, answeredQuestionNumbers.length, answeredLoading, searchTerm, loading]);
+  }, [mandatoryOnly, activeFilters.questions.answered, activeFilters.questions.unanswered, allQuestionNumbers.length, answeredQuestionNumbers.length, answeredLoading, searchTerm, loading]);
 
   // Apply filters when questions are loaded or filter state changes (for non-answered/unanswered filters)
   useEffect(() => {
+    if (mandatoryOnly) return;
+
     // Skip if filtering by answered/unanswered (handled by separate effect above)
     if (activeFilters.questions.answered || activeFilters.questions.unanswered) {
       return;
@@ -1180,7 +1191,7 @@ function QuestionsPageContent() {
         applyFilters();
       }
     }
-  }, [questions, activeFilters, applyFilters, allQuestionNumbers.length, searchTerm, searchResults, currentPage]);
+  }, [mandatoryOnly, questions, activeFilters, applyFilters, allQuestionNumbers.length, searchTerm, searchResults, currentPage]);
 
   // Sort handler
   const handleSortOptionSelect = (option: QuestionSortOption) => {
@@ -1212,6 +1223,7 @@ function QuestionsPageContent() {
     const grouped: Record<string, { questions: Question[], displayName: string, questionNumber: number, answerCount: number, totalAnswerCount?: number }> = {};
 
     filteredQuestions.forEach(question => {
+      if (question.is_mandatory || mandatoryNumberSet.has(question.question_number)) return;
       const questionType = question.question_type || 'basic';
 
       if (questionType === 'basic') {
@@ -1250,7 +1262,7 @@ function QuestionsPageContent() {
     });
 
     return grouped;
-  }, [filteredQuestions, answerCounts, allQuestionNumbers, searchTerm]);
+  }, [filteredQuestions, answerCounts, mandatoryNumberSet, searchTerm]);
 
   // Sort the grouped questions based on selected sort option
   // Simple approach: just use question_number from database, no complex calculations
@@ -1280,30 +1292,8 @@ function QuestionsPageContent() {
         sorted = entries.sort((a, b) => b[1].questionNumber - a[1].questionNumber);
         break;
       case 'number':
-        // Sort by question number ascending (numerical order)
-        // But prioritize mandatory questions (1-10) to appear first
-        sorted = entries.sort((a, b) => {
-          const aIsMandatory = a[1].questions[0]?.is_mandatory && isMandatoryQuestionNumber(a[1].questionNumber);
-          const bIsMandatory = b[1].questions[0]?.is_mandatory && isMandatoryQuestionNumber(b[1].questionNumber);
-          
-          // Mandatory questions come first
-          if (aIsMandatory && !bIsMandatory) return -1;
-          if (!aIsMandatory && bIsMandatory) return 1;
-          
-          // Within same category, sort by question_number
-          return a[1].questionNumber - b[1].questionNumber;
-        });
+        sorted = entries.sort((a, b) => a[1].questionNumber - b[1].questionNumber);
         break;
-      default:
-        sorted = entries.sort((a, b) => {
-          const aIsMandatory = a[1].questions[0]?.is_mandatory && isMandatoryQuestionNumber(a[1].questionNumber);
-          const bIsMandatory = b[1].questions[0]?.is_mandatory && isMandatoryQuestionNumber(b[1].questionNumber);
-          
-          if (aIsMandatory && !bIsMandatory) return -1;
-          if (!aIsMandatory && bIsMandatory) return 1;
-          
-          return a[1].questionNumber - b[1].questionNumber;
-        });
     }
 
     return sorted;
@@ -1329,42 +1319,13 @@ function QuestionsPageContent() {
   }, [sortedGroupedQuestions, currentPage, isClientSideFiltered]);
 
 
-  // Get answer count for a question number from fetched data
-  const getAnswerCount = (questionNumber: number): number => {
-    return answerCounts[questionNumber] || 0;
-  };
-
   const handleQuestionClick = (questionNumber: number) => {
     sessionStorage.setItem('questions_current_page', currentPage.toString());
     router.push(`/questions/${questionNumber}`);
   };
 
-  const handleFilterToggle = (category: 'questions' | 'tags', filter: string) => {
-    if (category === 'questions') {
-      updatePendingQuestionFilter(filter as keyof typeof pendingFilters.questions, !pendingFilters.questions[filter as keyof typeof pendingFilters.questions]);
-    } else {
-      updatePendingTagFilter(filter as keyof typeof pendingFilters.tags, !pendingFilters.tags[filter as keyof typeof pendingFilters.tags]);
-    }
-  };
-
-  const updatePendingQuestionFilter = (filterType: keyof typeof pendingFilters.questions, value: boolean) => {
-    setPendingFilters(prev => ({
-      ...prev,
-      questions: {
-        ...prev.questions,
-        [filterType]: value
-      }
-    }));
-  };
-
-  const updatePendingTagFilter = (filterType: keyof typeof pendingFilters.tags, value: boolean) => {
-    setPendingFilters(prev => ({
-      ...prev,
-      tags: {
-        ...prev.tags,
-        [filterType]: value
-      }
-    }));
+  const handleFilterToggle = (...choice: FilterChoice) => {
+    setPendingFilters(previous => toggleFilter(previous, ...choice));
   };
 
   const clearMenuFilterFromUrl = useCallback(() => {
@@ -1378,73 +1339,23 @@ function QuestionsPageContent() {
     router.replace(`${url.pathname}${url.search}${url.hash}`, { scroll: false });
   }, [filterParam, router]);
 
-  const updateQuestionFilter = (filterType: keyof typeof filters.questions, value: boolean) => {
-    setFilters(prev => ({
-      ...prev,
-      questions: {
-        ...prev.questions,
-        [filterType]: value
-      }
-    }));
-    
-    // If toggling off the "answered" filter and URL has filter=answered, remove it from URL
-    if (filterType === 'answered' && !value && filterParam === 'answered') {
-      clearMenuFilterFromUrl();
-    }
-  };
-
-  const updateTagFilter = (filterType: keyof typeof filters.tags, value: boolean) => {
-    setFilters(prev => ({
-      ...prev,
-      tags: {
-        ...prev.tags,
-        [filterType]: value
-      }
-    }));
-  };
-
-  const toggleLiveFilter = (category: 'questions' | 'tags', filter: string) => {
+  const toggleLiveFilter = (...choice: FilterChoice) => {
     noteUserQueryChange();
-    const turningAnsweredOff = category === 'questions' && filter === 'answered' && activeFilters.questions.answered;
-    if (filterParam === 'answered' && !turningAnsweredOff) {
-      clearMenuFilterFromUrl();
+    const next = toggleFilter(activeFilters, ...choice);
+    if (choice[0] === 'questions' && (choice[1] === 'answered' || choice[1] === 'unanswered')) {
+      filterFetchDone.current = false;
+      isFetchingFilteredQuestions.current = false;
+      lastFilterState.current = '';
     }
-    if (category === 'questions') {
-      const filterType = filter as keyof typeof activeFilters.questions;
-      const next = !activeFilters.questions[filterType];
-      if (filterType === 'answered' || filterType === 'unanswered') {
-        filterFetchDone.current = false;
-        isFetchingFilteredQuestions.current = false;
-        lastFilterState.current = '';
-      }
-      updateQuestionFilter(filterType, next);
-      return;
+    if (next.questions.mandatory) {
+      setSearchTerm('');
+      setShowSortDropdown(false);
     }
-    const tagType = filter as keyof typeof activeFilters.tags;
-    updateTagFilter(tagType, !activeFilters.tags[tagType]);
+    setFilters(next);
+    clearMenuFilterFromUrl();
   };
 
-  const clearAllFilters = () => {
-    const clearedFilters = {
-      questions: {
-        mandatory: false,
-        answered: false,
-        unanswered: false,
-        required: false,
-        submitted: false
-      },
-      tags: {
-        value: false,
-        lifestyle: false,
-        look: false,
-        trait: false,
-        hobby: false,
-        interest: false
-      }
-    };
-    
-    setPendingFilters(clearedFilters);
-  };
+  const clearAllFilters = () => setPendingFilters(createDefaultFilters());
 
   const applyFiltersAndClose = async () => {
     // Check if the new filters require fetching data (answered/unanswered filters)
@@ -1455,7 +1366,10 @@ function QuestionsPageContent() {
       (activeFilters.questions.unanswered && !pendingFilters.questions.unanswered);
     
     noteUserQueryChange();
-    // Update filters state first
+    if (pendingFilters.questions.mandatory) {
+      setSearchTerm('');
+      setShowSortDropdown(false);
+    }
     setFilters(pendingFilters);
     clearMenuFilterFromUrl();
     
@@ -1604,6 +1518,7 @@ function QuestionsPageContent() {
             <input
               type="text"
               placeholder="Search"
+              disabled={mandatoryOnly}
               value={searchTerm}
               onChange={(e) => {
                 noteUserQueryChange();
@@ -1646,6 +1561,8 @@ function QuestionsPageContent() {
           <div className="relative flex-shrink-0">
             <button
               ref={sortButtonRef}
+              disabled={mandatoryOnly}
+              aria-label="Sort"
               onClick={() => setShowSortDropdown(!showSortDropdown)}
               className="inline-flex items-center justify-center w-9 h-9 sm:w-10 sm:h-10 md:w-10 md:h-10 lg:w-auto lg:h-auto px-0 py-0 sm:px-4 sm:py-3 md:px-0 md:py-0 lg:px-4 lg:py-3 border border-gray-300 rounded-full text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 focus:outline-none"
             >
@@ -1708,7 +1625,9 @@ function QuestionsPageContent() {
           <div className="min-w-0">
             <h1 className="text-xl font-bold sm:text-2xl">Questions</h1>
             <p className="text-sm text-gray-600">
-              Showing {paginatedGroupedQuestions.length} of {isClientSideFiltered ? sortedGroupedQuestions.length : totalQuestionGroups} questions
+              {mandatoryOnly
+                ? 'Mandatory questions'
+                : `Showing ${paginatedGroupedQuestions.length} of ${isClientSideFiltered ? sortedGroupedQuestions.length : totalQuestionGroups} questions`}
             </p>
           </div>
           <button
@@ -1727,68 +1646,62 @@ function QuestionsPageContent() {
           />
         </div>
 
-        {/* Questions List */}
-        <div className="space-y-2">
-          <div className="mb-2 flex justify-end">
-            <span className="shrink-0 pr-1 text-xs font-medium text-black sm:pr-7 sm:text-sm">Times Answered</span>
-          </div>
-          {paginatedGroupedQuestions
-            .map(([key, group]) => {
-              const answerCount = getAnswerCount(group.questionNumber);
-              const isAnswered = answeredQuestionNumbers.includes(group.questionNumber) ||
-                group.questions.some(question => question.is_answered);
+        {mandatoryOnly ? (
+          mandatoryError && !mandatoryRows.length ? (
+            <p role="alert" className="text-sm text-red-700">Could not load mandatory questions.</p>
+          ) : (
+            <MandatoryQuestionList rows={mandatoryRows} />
+          )
+        ) : (
+          <div className="space-y-2">
+            <div className="mb-2 flex justify-end">
+              <span className="shrink-0 pr-1 text-xs font-medium text-black sm:pr-7 sm:text-sm">Times Answered</span>
+            </div>
+            {paginatedGroupedQuestions
+              .map(([key, group]) => {
+                const answerCount = answerCounts[group.questionNumber];
+                const isAnswered = answeredQuestionNumbers.includes(group.questionNumber) ||
+                  group.questions.some(question => question.is_answered);
 
-              const cardKey = String(key);
+                const cardKey = String(key);
 
-              return (
-                <div
-                  key={cardKey}
-                  onClick={() => handleQuestionClick(group.questionNumber)}
-                  className={`relative flex items-center justify-between gap-2 rounded-lg border px-2.5 py-3 transition-all duration-200 cursor-pointer sm:gap-3 sm:px-4 sm:py-4 ${
-                    isAnswered
-                      ? 'border-[#672DB7] bg-purple-50'
-                      : 'border-gray-200 bg-white hover:bg-gray-50'
-                  }`}
-                >
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-start">
-                      <span className="mr-1.5 text-xs text-gray-500 sm:mr-3 sm:text-sm">{group.questionNumber}.</span>
-                      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-0.5 sm:gap-x-3 sm:gap-y-1">
-                        <span className="text-sm text-gray-900 sm:text-base">{group.displayName}</span>
-                        {isAnswered && (
-                          <span className="text-[#672DB7] text-xs sm:text-sm">✓ Answered</span>
-                        )}
+                return (
+                  <div
+                    key={cardKey}
+                    onClick={() => handleQuestionClick(group.questionNumber)}
+                    className={`relative flex items-center justify-between gap-2 rounded-lg border px-2.5 py-3 transition-all duration-200 cursor-pointer sm:gap-3 sm:px-4 sm:py-4 ${
+                      isAnswered
+                        ? 'border-[#672DB7] bg-purple-50'
+                        : 'border-gray-200 bg-white hover:bg-gray-50'
+                    }`}
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-start">
+                        <span className="mr-1.5 text-xs text-gray-500 sm:mr-3 sm:text-sm">{group.questionNumber}.</span>
+                        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-0.5 sm:gap-x-3 sm:gap-y-1">
+                          <span className="text-sm text-gray-900 sm:text-base">{group.displayName}</span>
+                          {isAnswered && (
+                            <span className="text-[#672DB7] text-xs sm:text-sm">✓ Answered</span>
+                          )}
+                        </div>
                       </div>
                     </div>
-                  </div>
-                  <div className="flex shrink-0 items-center gap-1 sm:gap-2">
-                    {/* min-w + px rather than a fixed w-8: four-digit counts need the room.
-                        Those long counts also step the digits down a size — at the normal
-                        size they ran into the pill's rounded ends. */}
-                    <div className="flex h-7 min-w-7 items-center justify-center rounded-full bg-[#ECECEC] px-2.5 sm:h-8 sm:min-w-8 sm:px-3">
-                      <span
-                        className={`font-medium tabular-nums leading-none text-gray-700 ${
-                          String(answerCount).length > 3
-                            ? 'text-[10px] sm:text-xs'
-                            : 'text-xs sm:text-sm'
-                        }`}
-                      >
-                        {answerCount}
-                      </span>
+                    <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+                      <QuestionAnswerCount count={answerCount} />
+                      {/* The whole card is the tap target on phones, so the chevron is pure
+                          decoration there — dropping it buys the count and title real width. */}
+                      <svg className="hidden h-5 w-5 text-gray-400 sm:block" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                      </svg>
                     </div>
-                    {/* The whole card is the tap target on phones, so the chevron is pure
-                        decoration there — dropping it buys the count and title real width. */}
-                    <svg className="hidden h-5 w-5 text-gray-400 sm:block" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                    </svg>
                   </div>
-                </div>
-              );
-            })}
-        </div>
+                );
+              })}
+          </div>
+        )}
 
         {/* Pagination Controls */}
-        {paginatedGroupedQuestions.length > 0 && (isClientSideFiltered ? filteredTotalPages : totalPages) > 1 && (
+        {!mandatoryOnly && paginatedGroupedQuestions.length > 0 && (isClientSideFiltered ? filteredTotalPages : totalPages) > 1 && (
           <div className="flex justify-center items-center space-x-4 mt-8">
             {/* Previous Button */}
             <button

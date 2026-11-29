@@ -360,6 +360,7 @@ export interface Question {
 export interface QuestionMetadata {
   distinct_question_numbers: number[];
   total_question_groups: number;
+  mandatory_question_numbers?: number[];
   answer_counts: Record<number, number>;
 }
 
