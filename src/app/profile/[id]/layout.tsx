@@ -1,21 +1,24 @@
 'use client';
 
 import Link from 'next/link';
-import { useParams, usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useParams, usePathname, useRouter, useSearchParams, useSelectedLayoutSegment } from 'next/navigation';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { apiService } from '@/services/api';
 import { readProfileSearchGrant } from '@/utils/profileSearchGrant';
+import ProfileLoader, { ProfileLoadingContext } from './ProfileLoader';
 
 type Access = 'checking' | 'available' | 'unavailable' | 'error';
 
-function ProfileAccess({ profileId, fromSearch, children }: {
+function ProfileAccess({ profileId, fromSearch, isProfilePage, children }: {
   profileId: string;
   fromSearch: boolean;
+  isProfilePage: boolean;
   children: ReactNode;
 }) {
   const router = useRouter();
   const [access, setAccess] = useState<Access>('checking');
   const [attempt, setAttempt] = useState(0);
+  const [profileLoading, setProfileLoading] = useState(true);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -28,25 +31,27 @@ function ProfileAccess({ profileId, fromSearch, children }: {
     return () => controller.abort();
   }, [attempt, fromSearch, profileId]);
 
-  const retry = () => {
+  const retry = useCallback(() => {
     setAccess('checking');
+    setProfileLoading(true);
     setAttempt(previous => previous + 1);
-  };
+  }, []);
 
   useEffect(() => {
     const handlePageshow = (event: PageTransitionEvent) => {
-      if (event.persisted) {
-        setAccess('checking');
-        setAttempt(previous => previous + 1);
-      }
+      if (event.persisted) retry();
     };
     window.addEventListener('pageshow', handlePageshow);
     return () => window.removeEventListener('pageshow', handlePageshow);
-  }, []);
+  }, [retry]);
 
-  if (access === 'available') return children;
-  if (access === 'checking') {
-    return <div role="status" className="grid min-h-dvh place-items-center bg-white text-sm text-gray-600">Checking profile access…</div>;
+  if (access === 'checking' || access === 'available') {
+    return (
+      <ProfileLoadingContext.Provider value={setProfileLoading}>
+        {(access === 'checking' || (isProfilePage && profileLoading)) && <ProfileLoader />}
+        {access === 'available' && children}
+      </ProfileLoadingContext.Provider>
+    );
   }
 
   const unavailable = access === 'unavailable';
@@ -96,8 +101,9 @@ export default function MemberProfileLayout({ children }: { children: ReactNode 
   const { id } = useParams<{ id: string }>();
   const pathname = usePathname();
   const fromSearch = useSearchParams().get('from') === 'search';
+  const isProfilePage = useSelectedLayoutSegment() === null;
   return (
-    <ProfileAccess key={`${pathname}:${fromSearch}`} profileId={id} fromSearch={fromSearch}>
+    <ProfileAccess key={`${pathname}:${fromSearch}`} profileId={id} fromSearch={fromSearch} isProfilePage={isProfilePage}>
       {children}
     </ProfileAccess>
   );
