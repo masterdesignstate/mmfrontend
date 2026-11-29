@@ -37,14 +37,15 @@ import { getDistance } from '@/utils/distance';
 import { isOverLimit } from '@/utils/textLimits';
 import posthog from 'posthog-js';
 
-const DualRangeSlider = ({ min, max, value, onChange, label, unit = '', icon, onClear }: {
+const DualRangeSlider = ({ min, max, value, onChange, label, unit = '', icon, onClear, inCard = false }: {
   min: number;
   max: number;
   value: { min: number; max: number };
   onChange: (value: { min: number; max: number }) => void;
   label: string;
   unit?: string;
-  icon: React.ReactNode;
+  icon?: React.ReactNode;
+  inCard?: boolean;
   onClear: () => void;
 }) => {
   const [sliderValues, setSliderValues] = useState<[number, number]>([value.min, value.max]);
@@ -65,12 +66,18 @@ const DualRangeSlider = ({ min, max, value, onChange, label, unit = '', icon, on
   }, [value.min, value.max]);
 
   return (
-    <div className="mb-6 rounded-2xl ring-1 ring-purple-200/70 bg-gradient-to-br from-purple-50/60 to-white p-4 pb-8 sm:p-5 sm:pb-9 shadow-sm">
-      <div className="mb-4 flex items-center gap-2.5">
-        <span className="flex items-center justify-center w-8 h-8 rounded-full bg-gradient-to-br from-purple-600 to-purple-900 text-white shadow-[0_2px_6px_-1px_rgba(124,58,237,0.5)]">
-          {icon}
-        </span>
-        <h3 className="text-base font-semibold bg-gradient-to-r from-purple-700 to-purple-900 bg-clip-text text-transparent">{label}{unit ? ` (${unit})` : ''}</h3>
+    <div className={inCard ? 'pt-4 pb-5' : 'mb-6 rounded-2xl ring-1 ring-purple-200/70 bg-gradient-to-br from-purple-50/60 to-white p-4 pb-8 sm:p-5 sm:pb-9 shadow-sm'}>
+      <div className={`flex items-center gap-2.5 ${inCard ? 'mb-1' : 'mb-4'}`}>
+        {icon && (
+          <span className="flex items-center justify-center w-8 h-8 rounded-full bg-gradient-to-br from-purple-600 to-purple-900 text-white shadow-[0_2px_6px_-1px_rgba(124,58,237,0.5)]">
+            {icon}
+          </span>
+        )}
+        {inCard ? (
+          <h4 className="text-sm font-semibold text-purple-900">{label}{unit ? ` (${unit})` : ''}</h4>
+        ) : (
+          <h3 className="text-base font-semibold bg-gradient-to-r from-purple-700 to-purple-900 bg-clip-text text-transparent">{label}{unit ? ` (${unit})` : ''}</h3>
+        )}
         {(value.min !== min || value.max !== max) && (
           <button type="button" aria-label={`Clear ${label}`} className="ml-auto text-sm font-semibold text-[#672DB7] hover:underline" onClick={onClear}>
             Clear
@@ -2462,15 +2469,14 @@ function ResultsPageContent() {
             {/* Content */}
             <div className="min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden p-4 sm:p-8">
               <div className="w-full max-w-2xl">
-                {/* Compatibility Type Picker */}
-                <div className="mb-6 rounded-2xl ring-1 ring-purple-200/70 bg-gradient-to-br from-purple-50/60 to-white p-4 sm:p-5 shadow-sm">
+                <section aria-labelledby="compatibility-filters-title" className="mb-6 rounded-2xl ring-1 ring-purple-200/70 bg-gradient-to-br from-purple-50/60 to-white p-4 sm:p-5 shadow-sm">
                   <div className="mb-3 flex items-center gap-2.5">
                     <span className="flex items-center justify-center w-8 h-8 rounded-full bg-gradient-to-br from-purple-600 to-purple-900 text-white shadow-[0_2px_6px_-1px_rgba(124,58,237,0.5)]">
                       <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2.5} viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
                       </svg>
                     </span>
-                    <h3 className="text-base font-semibold bg-gradient-to-r from-purple-700 to-purple-900 bg-clip-text text-transparent">Compatibility Type</h3>
+                    <h3 id="compatibility-filters-title" className="text-base font-semibold bg-gradient-to-r from-purple-700 to-purple-900 bg-clip-text text-transparent">Compatibility</h3>
                     <InfoTip label="About compatibility types">
                       <div className="space-y-2">
                         <div>
@@ -2485,7 +2491,8 @@ function ResultsPageContent() {
                       </div>
                     </InfoTip>
                   </div>
-                  <div className="grid grid-cols-[0.7fr_1fr_1.15fr] items-stretch bg-white rounded-lg p-1.5 ring-1 ring-purple-200 w-full">
+                  <p id="compatibility-display-label" className="mb-2 text-xs font-medium text-gray-600">Score shown on Results cards</p>
+                  <div role="group" aria-labelledby="compatibility-display-label" className="grid grid-cols-[0.7fr_1fr_1.15fr] items-stretch bg-white rounded-lg p-1.5 ring-1 ring-purple-200 w-full">
                     <button
                       type="button"
                       onClick={() => handleCompatibilityTypeChange('overall')}
@@ -2520,22 +2527,22 @@ function ResultsPageContent() {
                       {COMPATIBILITY_TYPE_LABELS.im_compatible_with}
                     </button>
                   </div>
-                </div>
-
-              {/* Compatibility, distance, and age */}
-              {COMPATIBILITY_TYPES.map(kind => (
-                <DualRangeSlider
-                  key={kind}
-                  min={FULL_COMPATIBILITY_RANGE.min}
-                  max={FULL_COMPATIBILITY_RANGE.max}
-                  value={pendingFilters.compatibilityRanges[kind]}
-                  onChange={(value) => changeCompatibilityRange(kind, value)}
-                  onClear={() => changeCompatibilityRange(kind, FULL_COMPATIBILITY_RANGE)}
-                  label={COMPATIBILITY_TYPE_LABELS[kind]}
-                  unit="%"
-                  icon={<svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2.2} viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M19 5L5 19M8.5 7.5a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0zM18.5 16.5a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0z" /></svg>}
-                />
-              ))}
+                  <div className="mt-4 divide-y divide-purple-100 border-t border-purple-100">
+                    {COMPATIBILITY_TYPES.map(kind => (
+                      <DualRangeSlider
+                        key={kind}
+                        inCard
+                        min={FULL_COMPATIBILITY_RANGE.min}
+                        max={FULL_COMPATIBILITY_RANGE.max}
+                        value={pendingFilters.compatibilityRanges[kind]}
+                        onChange={(value) => changeCompatibilityRange(kind, value)}
+                        onClear={() => changeCompatibilityRange(kind, FULL_COMPATIBILITY_RANGE)}
+                        label={COMPATIBILITY_TYPE_LABELS[kind]}
+                        unit="%"
+                      />
+                    ))}
+                  </div>
+                </section>
 
               <DualRangeSlider
                 min={DEFAULT_RESULTS_FILTERS.distance.min}
