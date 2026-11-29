@@ -1,5 +1,6 @@
 'use client';
 
+import animations from './ethnicityAnimations.module.css';
 import { useRef, useState, type KeyboardEvent } from 'react';
 import AnswerSliderRow, { ANSWER_SLIDER_ROW_WIDTH } from '@/components/AnswerSliderRow';
 import OnboardingShell, { OnboardingTitle } from '@/components/OnboardingShell';
@@ -362,7 +363,7 @@ export default function EthnicitySample({ variant }: { variant: Variant }) {
               <button
                 type="button"
                 onClick={clearSide}
-                className="eth-clear-in cursor-pointer text-sm font-semibold text-black"
+                className={`${animations.clear} cursor-pointer text-sm font-semibold text-black`}
               >
                 Clear
               </button>
@@ -371,7 +372,7 @@ export default function EthnicitySample({ variant }: { variant: Variant }) {
         )}
 
         {showRangeUnderChip && chosen && (
-          <div key={`${side}-${chosen.id}`} className="eth-slide mt-1">
+          <div key={`${side}-${chosen.id}`} className={`${animations.slide} mt-1`}>
             <ExtentSlider
               label={chosen.label}
               value={spanFor(chosen.id)}
@@ -422,24 +423,6 @@ export default function EthnicitySample({ variant }: { variant: Variant }) {
           </div>
         )}
       </div>
-
-      <style jsx global>{`
-        .eth-slide {
-          animation: eth-slide-up 640ms cubic-bezier(0.16, 1, 0.3, 1) both;
-          transform-origin: top center;
-        }
-        @keyframes eth-slide-up {
-          from { opacity: 0; transform: translateY(12px); filter: blur(4px); }
-          to { opacity: 1; transform: translateY(0); filter: blur(0); }
-        }
-        .eth-clear-in {
-          animation: eth-clear-in 460ms cubic-bezier(0.16, 1, 0.3, 1) both;
-        }
-        @keyframes eth-clear-in {
-          from { opacity: 0; transform: translateY(5px); }
-          to { opacity: 1; transform: translateY(0); }
-        }
-      `}</style>
     </OnboardingShell>
   );
 }

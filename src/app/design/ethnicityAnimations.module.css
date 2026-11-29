@@ -1,0 +1,21 @@
+.slide {
+  animation: eth-slide-up 640ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  transform-origin: top center;
+}
+@keyframes eth-slide-up {
+  from { opacity: 0; transform: translateY(12px); filter: blur(4px); }
+  to { opacity: 1; transform: translateY(0); filter: blur(0); }
+}
+.clear {
+  animation: eth-clear-in 460ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+@keyframes eth-clear-in {
+  from { opacity: 0; transform: translateY(5px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .slide, .clear {
+    animation: none;
+  }
+}
