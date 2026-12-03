@@ -586,7 +586,7 @@ function SettingsPageContent() {
             <label className="flex items-start justify-between gap-4 text-sm text-gray-900">
               <span>
                 <span className="block font-medium">Let excluded users find me in search</span>
-                <span className="mt-1 block text-gray-600">People excluded from your Results can find and open your profile when they type a search. Your profile stays hidden in their regular Results.</span>
+                <span className="mt-1 block text-gray-600">People outside your match preferences can find and open your profile when they search for you. Your profile stays hidden in their regular Results.</span>
               </span>
               <input
                 type="checkbox"

@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { getApiUrl, API_ENDPOINTS } from '@/config/api';
-import { ONBOARDING_ROUTES, ONBOARDING_STEPS, RELATIONSHIP } from '@/constants/mandatoryQuestions';
+import { ONBOARDING_STEPS } from '@/constants/mandatoryQuestions';
 import OnboardingShell from '@/components/OnboardingShell';
 import { hasSeenOnboardingDemo } from '@/utils/onboardingDemo';
 
@@ -11,17 +11,6 @@ export default function IntroCardPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [userId, setUserId] = useState<string>('');
-  const [questions, setQuestions] = useState<Array<{
-    id: string;
-    question_name: string;
-    question_number: number;
-    group_name: string;
-    text: string;
-    answers: Array<{ value: string; answer_text: string }>;
-    open_to_all_me: boolean;
-    open_to_all_looking_for: boolean;
-  }>>([]);
-
   const [answeredNumbers, setAnsweredNumbers] = useState<Set<number>>(new Set());
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string>('');
@@ -116,27 +105,6 @@ export default function IntroCardPage() {
     };
   }, [userId]);
 
-  useEffect(() => {
-    const fetchRelationshipQuestions = async () => {
-      if (userId && questions.length === 0) {
-        try {
-          const apiUrl = `${getApiUrl(API_ENDPOINTS.QUESTIONS)}?question_number=${RELATIONSHIP}`;
-          const response = await fetch(apiUrl);
-          if (response.ok) {
-            const data = await response.json();
-            const sortedQuestions = (data.results || []).sort((a: { group_number?: number }, b: { group_number?: number }) => {
-              return (a.group_number || 0) - (b.group_number || 0);
-            });
-            setQuestions(sortedQuestions);
-          }
-        } catch (error) {
-          console.error('Error fetching questions:', error);
-        }
-      }
-    };
-    fetchRelationshipQuestions();
-  }, [userId, questions.length]);
-
   const handleNext = async () => {
     if (!userId) {
       setError('User ID is required');
@@ -157,17 +125,11 @@ export default function IntroCardPage() {
       const params = new URLSearchParams({ user_id: userId });
 
       if (!nextUnanswered) {
-        router.push('/feed');
+        router.push('/auth/mandatory');
         return;
       }
 
-      let destination: string;
-      if (nextUnanswered === RELATIONSHIP) {
-        params.set('questions', JSON.stringify(questions));
-        destination = `/auth/relationship?${params.toString()}`;
-      } else {
-        destination = `${ONBOARDING_ROUTES[nextUnanswered]}?${params.toString()}`;
-      }
+      const destination = '/auth/mandatory';
 
       // The practice question runs once, right before someone's very first question.
       if (nextUnanswered === ONBOARDING_STEPS[0].number && !hasSeenOnboardingDemo(userId)) {

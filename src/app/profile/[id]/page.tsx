@@ -21,6 +21,7 @@ import { useProfileLoading } from './ProfileLoader';
 import ProfilePromptCards from '@/components/ProfilePromptCards';
 import ProfilePhotoGallery from '@/components/ProfilePhotoGallery';
 import NoteReveal from '@/components/NoteReveal';
+import LiveQuestionEditor from '@/components/LiveQuestionEditor';
 import AnswerSliderRow, { RowHeading } from '@/components/AnswerSliderRow';
 import { EXCLUDE_ME_BLOCKED_HELP, EXCLUDE_ME_HELP } from '@/components/ExclusionControl';
 import {
@@ -199,6 +200,7 @@ export default function UserProfilePage() {
   const params = useParams();
   const searchParams = useSearchParams();
   const userId = params.id as string;
+  const [answerRevision, setAnswerRevision] = useState(0);
   // Border hint from results page: ?border=pending (orange), ?border=complete (blue), ?border=default (purple).
   // Used to pre-toggle the required-compatibility switch when arriving from a required-scope card.
   const borderParam = searchParams?.get('border');
@@ -365,6 +367,16 @@ export default function UserProfilePage() {
   // Where the answer form was opened: "View/Change Answer" on this profile's answer, or a
   // My Pending card. Back and Save return to wherever that was.
   const answerFormOriginRef = useRef<'profile' | 'pending'>('profile');
+  const questionsScrollRef = useRef<HTMLDivElement>(null);
+  const questionsScrollTop = useRef(0);
+  const rememberQuestionsScroll = () => {
+    questionsScrollTop.current = questionsScrollRef.current?.scrollTop ?? 0;
+  };
+  const restoreQuestionsScroll = () => {
+    requestAnimationFrame(() => {
+      if (questionsScrollRef.current) questionsScrollRef.current.scrollTop = questionsScrollTop.current;
+    });
+  };
   // Split Save button in the answer form: the chevron opens Reset / Clear.
   const [showEditSaveMenu, setShowEditSaveMenu] = useState(false);
   const editSaveMenuRef = useRef<HTMLDivElement>(null);
@@ -849,7 +861,7 @@ export default function UserProfilePage() {
     };
 
     fetchProfile();
-  }, [userId]);
+  }, [userId, answerRevision]);
 
   // Check for matches on page load and show celebrations for uncelebrated matches
   // Helper function to create a consistent match key from two user IDs
@@ -2225,6 +2237,7 @@ export default function UserProfilePage() {
     setSelectedQuestionData([]);
     setSelectedGroupedQuestionId(null);
     setIsAnsweringPending(false);
+    restoreQuestionsScroll();
   };
 
   /**
@@ -2283,6 +2296,7 @@ export default function UserProfilePage() {
   // Handle "Answer Question" button — switch to inline edit for the current question
   const handleAnswerQuestion = () => {
     if (!selectedQuestionNumber || !selectedQuestionData.length) return;
+    rememberQuestionsScroll();
     answerFormOriginRef.current = 'profile';
     initializeEditForm(selectedQuestionData, selectedGroupedQuestionId);
     setShowEditSaveMenu(false);
@@ -2295,8 +2309,10 @@ export default function UserProfilePage() {
     if (answerFormOriginRef.current === 'profile') {
       // Back to this profile's answer (and, for a grouped question, the option being viewed).
       setIsAnsweringPending(false);
+      restoreQuestionsScroll();
     } else if (selectedGroupedQuestionId) {
       setSelectedGroupedQuestionId(null);
+      restoreQuestionsScroll();
     } else {
       handleBackToQuestionsList();
     }
@@ -2410,6 +2426,7 @@ export default function UserProfilePage() {
         const questionsForNumber = normalizeEthnicityQuestions((data.results || []) as any[], questionNumber);
         questionsForNumber.sort((a: any, b: any) => (a.group_number || 0) - (b.group_number || 0));
 
+        rememberQuestionsScroll();
         answerFormOriginRef.current = 'pending';
         setShowEditSaveMenu(false);
         setSelectedQuestionNumber(questionNumber);
@@ -3734,7 +3751,17 @@ export default function UserProfilePage() {
       )}
 
       {/* Questions Modal Overlay */}
+      {showQuestionsModal && isAnsweringPending && selectedQuestionNumber && (
+        <div role="dialog" aria-modal="true" aria-label="Answer question" className="fixed inset-0 z-[201] overflow-auto bg-black/40">
+          <div className="mx-auto max-w-3xl">
+            <LiveQuestionEditor key={selectedQuestionNumber} number={selectedQuestionNumber}
+              onClose={handleLeaveAnswerForm}
+              onSaved={() => { setAnswerRevision(revision => revision + 1); handleLeaveAnswerForm(); }} />
+          </div>
+        </div>
+      )}
       {showQuestionsModal && (
+        <div className={isAnsweringPending && selectedQuestionNumber ? 'invisible' : undefined}>
         <div
           className="fixed inset-0 flex items-center justify-center z-[200]"
           style={{ backgroundColor: 'rgba(0, 0, 0, 0.3)' }}
@@ -3863,7 +3890,7 @@ export default function UserProfilePage() {
             </div>
 
             {/* Content */}
-            <div className="flex-1 overflow-y-auto overflow-x-hidden px-1.5 py-4 sm:px-8 sm:py-6 lg:px-24">
+            <div ref={questionsScrollRef} className="flex-1 overflow-y-auto overflow-x-hidden px-1.5 py-4 sm:px-8 sm:py-6 lg:px-24">
               {selectedQuestionNumber ? (
                 isAnsweringPending ? (
                   // Render editable answer form for "My Pending" questions
@@ -4949,6 +4976,7 @@ export default function UserProfilePage() {
             )}
           </div>
           </MobileQuestionActionsProvider>
+        </div>
         </div>
       )}
 

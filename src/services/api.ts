@@ -759,9 +759,17 @@ class ApiService {
     return data?.filters ?? {};
   }
 
-  async setResultsFilters(userId: string, filters: ResultsFilters, exclusions: Record<string, number[]> = {}): Promise<void> {
+  async editorQuestions(number?: number): Promise<EditorQuestion[]> {
+    return this.request(number ? `/question-editor/${number}/` : '/question-editor/', 'GET', undefined, true) as Promise<EditorQuestion[]>;
+  }
+
+  async saveQuestion(number: number, edits: Record<string, EditorEdit>): Promise<void> {
+    await this.request(`/question-editor/${number}/`, 'PUT', { edits }, true);
+  }
+
+  async setResultsFilters(userId: string, filters: ResultsFilters, exclusions: Record<string, number[]> = {}, matchRanges: MatchRanges = {}): Promise<void> {
     await this.request('/users/results_filters/', 'PUT', {
-      user_id: userId, filters: { ...filters }, answer_exclusions: exclusions,
+      user_id: userId, filters: { ...filters }, answer_exclusions: exclusions, match_ranges: matchRanges,
     }, true);
   }
 
@@ -1528,3 +1536,25 @@ class ApiService {
 }
 
 export const apiService = new ApiService(); 
+
+export type MatchSpan = [number, number];
+export type MatchRanges = Record<string, MatchSpan | null>;
+export interface EditorQuestion {
+  id: string;
+  number: number;
+  name: string;
+  text: string;
+  group: string;
+  stops: number[];
+  labels: Record<string, string>;
+  skipMe: boolean;
+  skipMatch: boolean;
+  me: number | null;
+  span: MatchSpan | null;
+  active: boolean;
+  importance: number;
+  note: string;
+  required: boolean;
+  shared: boolean;
+}
+export type EditorEdit = Partial<Pick<EditorQuestion, 'me' | 'span' | 'importance' | 'note' | 'required' | 'shared'>>;

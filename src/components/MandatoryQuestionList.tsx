@@ -45,7 +45,11 @@ export default function MandatoryQuestionList({ rows }: { rows: MandatoryQuestio
           return (
             <li key={number}>
               {href ? (
-                <Link href={href} className={`${classes} hover:border-purple-300 hover:bg-purple-50`}>{content}</Link>
+                <Link href={href} className={`${classes} hover:border-purple-300 hover:bg-purple-50`}
+                  onClick={event => {
+                    const scroller = event.currentTarget.closest('main');
+                    if (scroller) sessionStorage.setItem('list-scroll:' + location.pathname, String(scroller.scrollTop));
+                  }}>{content}</Link>
               ) : (
                 <div className={classes}>{content}</div>
               )}

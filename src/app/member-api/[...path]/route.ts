@@ -17,6 +17,7 @@ async function proxyMemberRequest(request: Request, context: { params: Promise<{
   const endpoint = path.join('/');
   const { method } = request;
   const allowed = memberEndpoints[method]?.includes(endpoint)
+    || ((method === 'GET' || method === 'PUT') && /^question-editor(?:\/\d+)?$/.test(endpoint))
     || (method === 'GET' && profileAccess.test(endpoint))
     || ((method === 'PATCH' || method === 'DELETE') && savedPreset.test(endpoint));
   if (!allowed) return Response.json({ error: 'Endpoint not found' }, { status: 404 });

@@ -38,7 +38,7 @@ const getOnboardingRedirectPath = (
       // Still partway through the mandatory questions. Sending these users to /feed
       // dropped them onto the "Complete Your Profile" gate instead of the step they
       // stopped at; the intro card routes them to the first unanswered question.
-      return addUserIdParam('/auth/introcard', resolvedUserId);
+      return '/auth/mandatory';
     case 'complete':
       return '/feed';
     default:
@@ -63,7 +63,7 @@ export default function LoginPage() {
     // Save keys to preserve before clearing
     const preservedKeys: { [key: string]: string } = {};
     Object.keys(localStorage).forEach(key => {
-      if (key.startsWith(PREVIEW_STORAGE_PREFIX) || key.startsWith('celebrated_matches_') || key.startsWith('onboarding_answered_numbers_') || key.startsWith('impostor_') || key === 'is_impostor') {
+      if (key.startsWith('live_onboarding_') || key.startsWith(PREVIEW_STORAGE_PREFIX) || key.startsWith('celebrated_matches_') || key.startsWith('onboarding_answered_numbers_') || key.startsWith('impostor_') || key === 'is_impostor') {
         preservedKeys[key] = localStorage.getItem(key) || '';
       }
     });
@@ -117,6 +117,12 @@ export default function LoginPage() {
 
         posthog.capture('user_logged_in', { email: normalizedEmail, is_admin: isAdminLogin });
 
+        const resume = localStorage.getItem('live_onboarding_resume_' + userId);
+        if (resume !== null && /^\d+$/.test(resume) && (!data?.email_verification_required || data?.email_verified)) {
+          localStorage.removeItem('live_onboarding_resume_' + userId);
+          router.replace(Number(resume) ? '/auth/question/' + resume : '/auth/mandatory');
+          return;
+        }
         if (isAdminLogin) {
           console.log('🛡️ Admin login detected, redirecting directly to dashboard');
           localStorage.setItem('is_admin', 'true');

@@ -6,7 +6,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import ReactSlider from 'react-slider';
-import { apiService, MAX_LIKE_NOTE_CHARS, type AnswerExclusion, type ApiUser, type CompatibilityResult, type SavedResultFilter } from '@/services/api';
+import { apiService, MAX_LIKE_NOTE_CHARS, type EditorQuestion, type MatchRanges, type ApiUser, type CompatibilityResult, type SavedResultFilter } from '@/services/api';
 import {
   COMPATIBILITY_TYPES,
   DEFAULT_RESULTS_FILTERS,
@@ -32,7 +32,7 @@ import NavLogo from '@/components/NavLogo';
 import MatchCelebration from '@/components/MatchCelebration';
 import ProtectedPageGate from '@/components/ProtectedPageGate';
 import { useDismissOnOutside } from '@/hooks/useDismissOnOutside';
-import { rememberProfileSearchGrant } from '@/utils/profileSearchGrant';
+import { rememberProfileSearchGrant, rememberProfileCard } from '@/utils/profileSearchGrant';
 import { getDistance } from '@/utils/distance';
 import { isOverLimit } from '@/utils/textLimits';
 import posthog from 'posthog-js';
@@ -420,8 +420,8 @@ function ResultsPageContent() {
   const [searchTerm, setSearchTerm] = useState('');
   const [showFilterModal, setShowFilterModal] = useState(false);
   // Exclusion edits made in the filter panel, keyed by answer id; saved on Apply.
-  const [exclusionDrafts, setExclusionDrafts] = useState<Record<string, number[]>>({});
-  const [exclusionRows, setExclusionRows] = useState<AnswerExclusion[]>([]);
+  const [exclusionDrafts, setExclusionDrafts] = useState<MatchRanges>({});
+  const [exclusionRows, setExclusionRows] = useState<EditorQuestion[]>([]);
   const [exclusionsLoaded, setExclusionsLoaded] = useState(false);
   const [exclusionError, setExclusionError] = useState('');
   const [applyFiltersError, setApplyFiltersError] = useState('');
@@ -707,7 +707,7 @@ function ResultsPageContent() {
         }
       }
 
-      const isFilteringForHide = applyFilters && (activeFilters.tags.includes('Hide') || activeFilters.tags.includes('Hidden'));
+      const isFilteringForHide = !searchTerm.trim() && applyFilters && (activeFilters.tags.includes('Hide') || activeFilters.tags.includes('Hidden'));
       const loadFilteredPage = async (pageNumber: number) => {
         const response = await apiService.getCompatibleUsers({ ...params, page: pageNumber });
         const transformedProfiles: ResultProfile[] = response.results.map((item) => ({
@@ -812,7 +812,9 @@ function ResultsPageContent() {
     setViewerId(id);
     if (!id) return;
     let cancelled = false;
-    apiService.getAnswerExclusions(id, true)
+    if (!showFilterModal) return;
+    setExclusionsLoaded(false);
+    apiService.editorQuestions()
       .then(data => {
         if (cancelled) return;
         setExclusionRows(data);
@@ -821,11 +823,11 @@ function ResultsPageContent() {
       })
       .catch(() => {
         if (cancelled) return;
-        setExclusionError('Could not load your exclusions.');
+        setExclusionError('Could not load your match questions.');
         setExclusionsLoaded(true);
       });
     return () => { cancelled = true; };
-  }, []);
+  }, [showFilterModal]);
 
   // Snapshot current filters into pendingFilters when modal opens
   useEffect(() => {
@@ -1656,13 +1658,8 @@ function ResultsPageContent() {
       setIsApplyingFilters(true);
       setApplyFiltersError('');
       if (!userId) throw new Error('Log in again to apply your filters.');
-      await apiService.setResultsFilters(userId, filtersToApply, exclusionDrafts);
+      await apiService.setResultsFilters(userId, filtersToApply, {}, exclusionDrafts);
       setFilters(filtersToApply);
-      setExclusionRows(prev => prev.map(row => (
-        row.answer_id in exclusionDrafts
-          ? { ...row, excluded_answer_values: exclusionDrafts[row.answer_id] }
-          : row
-      )));
       setExclusionDrafts({});
 
       // NOTE: setAppliedTags is intentionally NOT called here.
@@ -2281,6 +2278,7 @@ function ResultsPageContent() {
                   <CardWithProgressBorder percentage={compatibilityScore} variant={cardVariant}>
                     <div
                       onClick={() => {
+                        rememberProfileCard(profile.user.id, profilePhoto, profile.user.first_name || profile.user.username);
                         const fromSearch = Boolean(searchTerm.trim() && profile.profileSearchGrant);
                         if (fromSearch && profile.profileSearchGrant) {
                           rememberProfileSearchGrant(profile.user.id, profile.profileSearchGrant);
@@ -2571,10 +2569,7 @@ function ResultsPageContent() {
                     loaded={exclusionsLoaded}
                     error={exclusionError}
                     drafts={exclusionDrafts}
-                    onClear={() => setExclusionDrafts(Object.fromEntries(
-                      exclusionRows.filter(row => row.excluded_answer_values.length).map(row => [row.answer_id, []])
-                    ))}
-                    onDraftChange={(answerId, values) => setExclusionDrafts(prev => ({ ...prev, [answerId]: values }))}
+                    onChange={setExclusionDrafts}
                   />
                 )}
                 {/* Saved Filter States */}

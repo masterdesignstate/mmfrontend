@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+import LiveQuestionEditor from '@/components/LiveQuestionEditor';
 import { useRouter, useParams, useSearchParams } from 'next/navigation';
 import Image from 'next/image';
 import { mutate as globalMutate } from 'swr';
@@ -1977,13 +1978,16 @@ function QuestionEditPageWrapper() {
   const searchParams = useSearchParams();
   const isDemo = searchParams.get('demo') === 'true';
 
+  const params = useParams<{ id: string }>();
+  const router = useRouter();
+  const leave = () => document.referrer.startsWith(location.origin) || window.history.state?.__NA && window.history.length > 1 ? router.back() : router.replace('/questions');
   if (isDemo) {
     return <QuestionEditPageContent />;
   }
 
   return (
     <ProtectedPageGate>
-      <QuestionEditPageContent />
+      <LiveQuestionEditor key={params.id} number={Number(params.id)} onClose={leave} onSaved={leave} />
     </ProtectedPageGate>
   );
 }

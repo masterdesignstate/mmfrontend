@@ -39,6 +39,7 @@ export function useQuestionMetadata() {
     mandatoryQuestionNumbers,
     totalQuestionGroups: data?.total_question_groups || 0,
     answerCounts,
+    genderAnswerCount: data?.gender_answer_count as number | undefined,
     metadataError: error,
     metadataLoading: isLoading,
     mutateMetadata: mutate,

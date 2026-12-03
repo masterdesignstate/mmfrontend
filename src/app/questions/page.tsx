@@ -5,7 +5,7 @@ export const dynamic = 'force-dynamic';
 import React, { useState, useEffect, useLayoutEffect, useCallback, useRef } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { getApiUrl, API_ENDPOINTS, API_BASE_URL } from '@/config/api';
-import { MANDATORY_QUESTION_PROMPTS } from '@/constants/mandatoryQuestions';
+import { FEMALE, MALE, MANDATORY_QUESTION_PROMPTS } from '@/constants/mandatoryQuestions';
 import MandatoryQuestionList, { QuestionAnswerCount, type MandatoryQuestionRow } from '@/components/MandatoryQuestionList';
 import HamburgerMenu from '@/components/HamburgerMenu';
 import NavLogo from '@/components/NavLogo';
@@ -256,7 +256,7 @@ function QuestionsPageContent() {
   const {
     questionNumbers,
     mandatoryQuestionNumbers,
-    answerCounts,
+    genderAnswerCount, answerCounts,
     metadataLoading,
     mutateMetadata,
   } = useQuestionMetadata();
@@ -278,18 +278,18 @@ function QuestionsPageContent() {
     const rows = new Map<number, MandatoryQuestionRow>();
     const answered = new Set(answeredQuestionNumbers);
     for (const question of mandatoryQuestions) {
-      const number = question.question_number;
+      const number = question.question_number === MALE ? FEMALE : question.question_number;
       if (!Number.isInteger(number) || rows.has(number)) continue;
       rows.set(number, {
         number,
-        prompt: MANDATORY_QUESTION_PROMPTS[number] ?? (question.group_name_text || question.text),
-        answered: answered.has(number) || question.is_answered,
-        count: answerCounts[number],
+        prompt: number === FEMALE ? "Gender" : MANDATORY_QUESTION_PROMPTS[number] ?? (question.group_name_text || question.text),
+        answered: answered.has(number) || (number === FEMALE && answered.has(MALE)) || question.is_answered,
+        count: number === FEMALE ? genderAnswerCount : answerCounts[number],
         href: `/questions/${number}`,
       });
     }
     return [...rows.values()].sort((a, b) => a.number - b.number);
-  }, [mandatoryQuestions, answeredQuestionNumbers, answerCounts]);
+  }, [mandatoryQuestions, answeredQuestionNumbers, answerCounts, genderAnswerCount]);
   const { questions: requiredFlagQuestions, questionNumbers: requiredFlagQuestionNumbers, isLoading: requiredFlagLoading } =
     useQuestionSet<Question>(activeFilters.questions.required ? 'is_required_for_match=true' : null);
   const activeTagNames = (Object.entries(activeFilters.tags) as [string, boolean][])

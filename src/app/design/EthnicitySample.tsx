@@ -31,7 +31,6 @@ function promptFor(phrase: string, side: 'me' | 'them') {
     : `To what extent does ${phrase} describe your ideal match?`;
 }
 
-const SCALE = [1, 2, 3, 4, 5].map((value) => ({ value }));
 const THUMB_PX = 28;
 
 function thumbLeft(percent: number) {
@@ -59,12 +58,17 @@ export function ExtentSlider({
   value,
   onChange,
   solid = false,
+  stops = [1, 2, 3, 4, 5],
 }: {
   label: string;
   value: Span;
   onChange: (value: Span) => void;
   solid?: boolean;
+  stops?: number[];
 }) {
+  const scale = stops.map(value => ({ value }));
+  const first = stops[0];
+  const last = stops[stops.length - 1];
   const trackRef = useRef<HTMLDivElement>(null);
   const spanRef = useRef(value);
   const dragRef = useRef<'min' | 'max' | null>(null);
@@ -76,7 +80,7 @@ export function ExtentSlider({
     if (!track) return;
     const rect = track.getBoundingClientRect();
     if (rect.width === 0) return;
-    const next = getAnswerValueFromPercentage((clientX - rect.left) / rect.width, SCALE);
+    const next = getAnswerValueFromPercentage((clientX - rect.left) / rect.width, scale);
     const span = spanRef.current;
     let thumb = dragRef.current;
     if (!thumb || span.min === span.max) {
@@ -93,31 +97,19 @@ export function ExtentSlider({
     onChange(nextSpan);
   };
 
-  const nudge = (thumb: 'min' | 'max', delta: number) => {
-    if (thumb === 'min') {
-      onChange({ min: Math.max(1, Math.min(value.max, value.min + delta)), max: value.max });
-    } else {
-      onChange({ min: value.min, max: Math.min(5, Math.max(value.min, value.max + delta)) });
-    }
-  };
-
   const onThumbKey = (thumb: 'min' | 'max') => (event: KeyboardEvent<HTMLDivElement>) => {
-    const delta = event.key === 'ArrowRight' || event.key === 'ArrowUp'
-      ? 1
-      : event.key === 'ArrowLeft' || event.key === 'ArrowDown'
-        ? -1
-        : event.key === 'Home'
-          ? thumb === 'min' ? 1 - value.min : value.min - value.max
-          : event.key === 'End'
-            ? thumb === 'min' ? value.max - value.min : 5 - value.max
-            : 0;
-    if (delta === 0) return;
+    const index = stops.indexOf(value[thumb]);
+    const next = { ArrowRight: index + 1, ArrowUp: index + 1, ArrowLeft: index - 1,
+      ArrowDown: index - 1, Home: 0, End: stops.length - 1 }[event.key];
+    if (next === undefined) return;
     event.preventDefault();
-    nudge(thumb, delta);
+    const stop = stops[Math.max(0, Math.min(stops.length - 1, next))];
+    onChange(thumb === 'min' ? { min: Math.min(stop, value.max), max: value.max }
+      : { min: value.min, max: Math.max(stop, value.min) });
   };
 
-  const minPercent = getAnswerValuePosition(value.min, SCALE);
-  const maxPercent = getAnswerValuePosition(value.max, SCALE);
+  const minPercent = getAnswerValuePosition(value.min, scale);
+  const maxPercent = getAnswerValuePosition(value.max, scale);
 
   return (
     <div
@@ -165,22 +157,22 @@ export function ExtentSlider({
           )}
         </div>
 
-        {SCALE.map((stop) => {
+        {scale.map((stop) => {
           const onFill = stop.value >= value.min && stop.value <= value.max;
           const numberClass = `pointer-events-none absolute top-1/2 z-10 -translate-y-1/2 text-xs ${
             onFill ? 'text-white' : 'text-gray-500'
           }`;
-          if (stop.value === 1) {
+          if (stop.value === first) {
             return <span key={stop.value} className={`${numberClass} left-2`}>{stop.value}</span>;
           }
-          if (stop.value === 5) {
+          if (stop.value === last) {
             return <span key={stop.value} className={`${numberClass} right-2`}>{stop.value}</span>;
           }
           return (
             <span
               key={stop.value}
               className={`${numberClass} -translate-x-1/2`}
-              style={{ left: `${getAnswerValuePosition(stop.value, SCALE)}%` }}
+              style={{ left: `${getAnswerValuePosition(stop.value, scale)}%` }}
             >
               {stop.value}
             </span>
@@ -195,8 +187,8 @@ export function ExtentSlider({
               role="slider"
               tabIndex={0}
               aria-label={`${label} ${thumb === 'min' ? 'minimum' : 'maximum'}`}
-              aria-valuemin={1}
-              aria-valuemax={5}
+              aria-valuemin={first}
+              aria-valuemax={last}
               aria-valuenow={thumbValue}
               className="absolute top-1/2 z-30 flex h-7 w-7 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-gray-300 text-sm font-semibold outline-none"
               style={{

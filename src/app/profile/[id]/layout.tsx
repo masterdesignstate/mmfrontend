@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useParams, usePathname, useRouter, useSearchParams, useSelectedLayoutSegment } from 'next/navigation';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { apiService } from '@/services/api';
-import { readProfileSearchGrant } from '@/utils/profileSearchGrant';
+import { readProfileSearchGrant, profileCardBackdrop } from '@/utils/profileSearchGrant';
 import ProfileLoader, { ProfileLoadingContext } from './ProfileLoader';
 
 type Access = 'checking' | 'available' | 'unavailable' | 'error';
@@ -55,8 +55,17 @@ function ProfileAccess({ profileId, fromSearch, isProfilePage, children }: {
   }
 
   const unavailable = access === 'unavailable';
+  const card = unavailable ? profileCardBackdrop(profileId) : undefined;
   return (
-    <div className="grid min-h-dvh place-items-center bg-gray-100 px-4">
+    <div className="relative isolate grid min-h-dvh place-items-center overflow-hidden bg-gray-100 px-4">
+      {unavailable && <div aria-hidden="true" inert className="pointer-events-none absolute inset-0 -z-10">
+        <div className="mx-auto max-w-3xl space-y-5 p-5 blur-sm">
+          <div className="h-14 rounded-xl bg-white" />
+          <div className="h-60 overflow-hidden rounded-3xl bg-gradient-to-br from-purple-100 to-slate-200">{card && <img src={card.photo} alt="" className="h-full w-full object-cover" />}</div>
+          <div className="rounded-2xl bg-white p-6"><div className="mb-4 h-20 w-20 rounded-full bg-gray-200" />{card ? <p className="font-semibold">{card.name}</p> : <div className="h-4 w-1/3 rounded bg-gray-200" />}</div>
+          <div className="h-52 rounded-2xl bg-white" />
+        </div><div className="absolute inset-0 bg-black/35" />
+      </div>}
       <section
         role="dialog"
         aria-modal="true"

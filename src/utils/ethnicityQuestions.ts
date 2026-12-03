@@ -58,12 +58,13 @@ function isDuplicateOtherQuestion(question: EthnicityQuestionLike): boolean {
 
 export function normalizeEthnicityQuestionName(questionName?: string | null): string {
   if (!questionName) return '';
-  return questionName === 'Hawaiian' ? 'Other' : questionName;
+  return ({ Hawaiian: 'Other', Native: 'Native American', Hispanic: 'Latino' } as Record<string, string>)[questionName] || questionName;
 }
 
 export function normalizeEthnicityQuestion<T extends EthnicityQuestionLike>(question: T): T {
   if (!isEthnicityQuestion(question)) return question;
 
+  if (question.question_name === 'Hispanic') return { ...question, question_name: 'Latino' };
   if (question.question_name === NATIVE_ETHNICITY_STORED_NAME) {
     return { ...question, question_name: NATIVE_ETHNICITY_DISPLAY_NAME } as T;
   }
