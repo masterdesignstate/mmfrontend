@@ -7,9 +7,10 @@ import { DEFAULT_SCALE_LABELS } from '@/constants/answerLabels';
  * Gender, Habits and Kids used to pack two or three sub-questions behind a single
  * `question_number`, which forced the onboarding page to label every slider row. They are
  * now standalone questions. Faith and Ideology were optional until September 2026, when they
- * joined the mandatory block. Marijuana follows Vape, so the block runs 1..17 and
- * optional questions start at 18. Religion and everything after it moved up by one;
- * their answers stayed on the same questions.
+ * joined the mandatory block. Marijuana follows Vape. Faith follows Religion and
+ * Ideology follows Politics, and the stored numbers follow that walk: Faith is 13,
+ * Politics 14, Ideology 15, Want Kids 16, Have Kids 17. Optional questions start
+ * at 18. Answers stayed on the same questions when the numbers moved.
  * Import from here rather than writing the literals — the numbers appear in routing,
  * scale captions, exclusion rules and profile icons, and they are easy to miss one at a time.
  *
@@ -27,11 +28,11 @@ export const CIGARETTES = 9;
 export const VAPE = 10;
 export const MARIJUANA = 11;
 export const RELIGION = 12;
-export const POLITICS = 13;
-export const WANT_KIDS = 14;
-export const HAVE_KIDS = 15;
-export const FAITH = 16;
-export const IDEOLOGY = 17;
+export const FAITH = 13;
+export const POLITICS = 14;
+export const IDEOLOGY = 15;
+export const WANT_KIDS = 16;
+export const HAVE_KIDS = 17;
 
 export const LAST_MANDATORY_QUESTION_NUMBER = IDEOLOGY;
 export const FIRST_OPTIONAL_QUESTION_NUMBER = LAST_MANDATORY_QUESTION_NUMBER + 1;
@@ -115,8 +116,8 @@ const questionRoute = (questionNumber: number) => `/auth/question/${questionNumb
 
 /**
  * The onboarding flow in order. Progress, next/back navigation and the introcard's
- * "resume where you left off" map all read from this list. Marijuana follows Vape.
- * Faith follows Religion and Ideology follows Politics, so the walk is not numeric.
+ * "resume where you left off" map all read from this list. Marijuana follows Vape,
+ * Faith follows Religion, and Ideology follows Politics. The numbers follow that order.
  */
 export const ONBOARDING_STEPS: OnboardingStep[] = [
   {
