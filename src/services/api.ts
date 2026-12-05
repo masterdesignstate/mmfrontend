@@ -933,15 +933,18 @@ class ApiService {
     await this.request('/users/excluded_search_preference/', 'PUT', { allow_excluded_search: enabled }, true);
   }
 
-  async getProfileAccess(userId: string, grant?: string, signal?: AbortSignal): Promise<boolean> {
+  async getProfileAccess(userId: string, grant?: string, signal?: AbortSignal): Promise<ProfileAccess> {
     const response = await fetch(`/member-api/users/${encodeURIComponent(userId)}/profile_access/`, {
       cache: 'no-store',
       headers: grant ? { 'X-Results-Search-Grant': grant } : undefined,
       signal,
     });
-    if (response.status === 404) return false;
+    if (response.status === 404) return { available: false, reason: 'inactive' };
     if (!response.ok) throw new Error(await getApiErrorMessage(response));
-    return (await response.json()).available === true;
+    const body = await response.json();
+    if (body.available === true) return { available: true, reason: null };
+    const reason = ['no_match', 'hidden', 'inactive'].includes(body.reason) ? body.reason : 'inactive';
+    return { available: false, reason };
   }
 
   async getCompatibleUsers(params: {
@@ -1539,6 +1542,9 @@ export const apiService = new ApiService();
 
 export type MatchSpan = [number, number];
 export type MatchRanges = Record<string, MatchSpan | null>;
+/** Why a profile cannot be opened; mirrors UserViewSet.profile_access. */
+export type ProfileUnavailableReason = 'no_match' | 'hidden' | 'inactive';
+export type ProfileAccess = { available: true; reason: null } | { available: false; reason: ProfileUnavailableReason };
 export interface EditorQuestion {
   id: string;
   number: number;

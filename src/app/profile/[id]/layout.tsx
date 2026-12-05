@@ -3,11 +3,26 @@
 import Link from 'next/link';
 import { useParams, usePathname, useRouter, useSearchParams, useSelectedLayoutSegment } from 'next/navigation';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { apiService } from '@/services/api';
+import { apiService, type ProfileUnavailableReason } from '@/services/api';
 import { readProfileSearchGrant } from '@/utils/profileSearchGrant';
 import ProfileLoader, { ProfileBackdropContext, ProfileLoadingContext } from './ProfileLoader';
 
 type Access = 'checking' | 'available' | 'unavailable' | 'error';
+
+const UNAVAILABLE_COPY: Record<ProfileUnavailableReason, { title: string; body: string }> = {
+  no_match: {
+    title: 'Profile unavailable',
+    body: 'One of you updated your preferences, so this profile isn’t shown anymore.',
+  },
+  hidden: {
+    title: 'You hid this profile',
+    body: 'You can unhide them from the Hidden filter in Results.',
+  },
+  inactive: {
+    title: 'This profile isn’t active',
+    body: 'This account is paused or closed right now.',
+  },
+};
 
 function ProfileAccess({ profileId, fromSearch, isProfilePage, children }: {
   profileId: string;
@@ -17,14 +32,17 @@ function ProfileAccess({ profileId, fromSearch, isProfilePage, children }: {
 }) {
   const router = useRouter();
   const [access, setAccess] = useState<Access>('checking');
+  const [reason, setReason] = useState<ProfileUnavailableReason>('inactive');
   const [attempt, setAttempt] = useState(0);
   const [profileLoading, setProfileLoading] = useState(true);
 
   useEffect(() => {
     const controller = new AbortController();
     const grant = fromSearch ? readProfileSearchGrant(profileId) : undefined;
-    apiService.getProfileAccess(profileId, grant, controller.signal).then(available => {
-      if (!controller.signal.aborted) setAccess(available ? 'available' : 'unavailable');
+    apiService.getProfileAccess(profileId, grant, controller.signal).then(result => {
+      if (controller.signal.aborted) return;
+      if (!result.available) setReason(result.reason);
+      setAccess(result.available ? 'available' : 'unavailable');
     }).catch(() => {
       if (!controller.signal.aborted) setAccess('error');
     });
@@ -67,9 +85,11 @@ function ProfileAccess({ profileId, fromSearch, isProfilePage, children }: {
             role="dialog"
             aria-modal="true"
             aria-labelledby="profile-access-title"
+            aria-describedby="profile-access-body"
             className="w-full max-w-sm rounded-2xl bg-white p-6 text-center shadow-lg"
           >
-            <h1 id="profile-access-title" className="text-xl font-bold text-gray-950">Profile unavailable</h1>
+            <h1 id="profile-access-title" className="text-xl font-bold text-gray-950">{UNAVAILABLE_COPY[reason].title}</h1>
+            <p id="profile-access-body" className="mt-2 text-sm text-gray-600">{UNAVAILABLE_COPY[reason].body}</p>
             <button
               type="button"
               autoFocus
