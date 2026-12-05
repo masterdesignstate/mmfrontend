@@ -55,7 +55,6 @@ function QuestionChip({ question, span, open, onOpen, onClose, onChange, onRemov
     </button>
     {open && <div ref={popoverRef} id={popoverId} role="dialog" aria-label={question.text}
       className="absolute inset-x-0 top-full z-30 mt-2 rounded-2xl bg-white p-4 shadow-xl ring-1 ring-purple-200">
-      <p className="mb-1 text-sm font-medium text-gray-900">{question.text}</p>
       <MatchRangeSlider question={question} span={span} onChange={onChange} />
       <div className="mt-3 flex items-center justify-between">
         <button type="button" onClick={onRemove}
