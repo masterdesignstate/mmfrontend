@@ -3751,7 +3751,7 @@ export default function UserProfilePage() {
       )}
 
       {/* Questions Modal Overlay */}
-      {showQuestionsModal && isAnsweringPending && selectedQuestionNumber && (
+      {showQuestionsModal && isAnsweringPending && selectedQuestionNumber && isMandatoryQuestionNumber(selectedQuestionNumber) && (
         <div role="dialog" aria-modal="true" aria-label="Answer question" className="fixed inset-0 z-[201] overflow-auto bg-black/40">
           <div className="mx-auto max-w-3xl">
             <LiveQuestionEditor key={selectedQuestionNumber} number={selectedQuestionNumber}
@@ -3761,7 +3761,7 @@ export default function UserProfilePage() {
         </div>
       )}
       {showQuestionsModal && (
-        <div className={isAnsweringPending && selectedQuestionNumber ? 'invisible' : undefined}>
+        <div className={isAnsweringPending && selectedQuestionNumber && isMandatoryQuestionNumber(selectedQuestionNumber) ? 'invisible' : undefined}>
         <div
           className="fixed inset-0 flex items-center justify-center z-[200]"
           style={{ backgroundColor: 'rgba(0, 0, 0, 0.3)' }}

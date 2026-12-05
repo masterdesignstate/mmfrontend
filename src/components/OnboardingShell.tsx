@@ -157,14 +157,16 @@ export function OnboardingTitle({
   return (
     <div className="mb-2 text-center sm:mb-6 lg:mb-8">
       <h1 className="mb-0.5 text-lg font-bold text-black sm:mb-2 sm:text-2xl lg:text-3xl">{step}</h1>
+      {question.trim() && (
       <p
         key={questionKey}
-        className={`mb-1 break-words text-base font-bold text-black sm:mb-4 sm:text-xl lg:text-2xl ${
+        className={`mb-1 break-words text-base font-normal text-black sm:mb-4 sm:text-xl lg:text-2xl ${
           questionKey ? 'question-side-in' : ''
         }`}
       >
         {question}
       </p>
+      )}
       {children}
     </div>
   );

@@ -5,18 +5,43 @@ import { useRouter } from 'next/navigation';
 import { mutate } from 'swr';
 import { apiService, type EditorEdit, type EditorQuestion } from '@/services/api';
 import {
-  FEMALE, FIRST_OPTIONAL_QUESTION_NUMBER, MALE, MANDATORY_QUESTION_TITLES, RELATIONSHIP,
+  DIET, FIRST_OPTIONAL_QUESTION_NUMBER, MANDATORY_QUESTION_PROMPTS, MANDATORY_QUESTION_TITLES, RELATIONSHIP,
 } from '@/constants/mandatoryQuestions';
 import { ImportanceBlock, NoteField } from '@/app/design/EthnicitySample';
 import animations from '@/app/design/ethnicityAnimations.module.css';
 import { idealMatchPrompt } from '@/utils/questionDisplay';
-import OnboardingShell from './OnboardingShell';
-import AnswerSliderRow from './AnswerSliderRow';
+import OnboardingShell, { OnboardingTitle } from './OnboardingShell';
+import AnswerSliderRow, { ANSWER_SLIDER_ROW_WIDTH } from './AnswerSliderRow';
 import MatchRangeSlider, { fullRange, questionLabels } from './MatchRangeSlider';
+import {
+  playgroundDraftKey, playgroundQuestions, readPlaygroundSaved, savePlaygroundAnswer,
+} from '@/app/design/onboarding/playgroundQuestions';
 
 type Phase = 'span' | 'me' | 'importance';
 type Draft = { index: number; edits: Record<string, EditorEdit>; focus: string };
+type DraftStore = { key: string; session: boolean };
 const emptyDraft = (): Draft => ({ index: 0, edits: {}, focus: '' });
+
+const DIET_CHIP_ORDER = ['Vegan', 'Vegetarian', 'Pescatarian', 'Mediterranean', 'Omnivore', 'Carnivore'];
+
+function orderedQuestions(number: number, data: EditorQuestion[]) {
+  if (number !== DIET) return [...data].sort((a, b) => a.name.localeCompare(b.name));
+  const rank = (name: string) => {
+    const index = DIET_CHIP_ORDER.indexOf(name);
+    return index === -1 ? DIET_CHIP_ORDER.length : index;
+  };
+  return [...data].sort((a, b) => rank(a.name) - rank(b.name) || a.name.localeCompare(b.name));
+}
+
+function readDraft(store: DraftStore | null): Draft {
+  if (!store) return emptyDraft();
+  try {
+    const raw = (store.session ? sessionStorage : localStorage).getItem(store.key);
+    return raw ? JSON.parse(raw) : emptyDraft();
+  } catch {
+    return emptyDraft();
+  }
+}
 
 export function OnboardingLogout({ resume }: { resume?: number }) {
   const router = useRouter();
@@ -32,12 +57,12 @@ export function OnboardingLogout({ resume }: { resume?: number }) {
     }}>Log out</button>{error && <p role="alert">{error}</p>}</div>;
 }
 
-export default function LiveQuestionEditor({ number, onboarding = false, onClose, onSaved }: {
-  number: number; onboarding?: boolean; onClose: () => void; onSaved: () => void;
+export default function LiveQuestionEditor({ number, onboarding = false, preview = false, onClose, onSaved }: {
+  number: number; onboarding?: boolean; preview?: boolean; onClose: () => void; onSaved: () => void;
 }) {
   const [rows, setRows] = useState<EditorQuestion[]>([]);
   const [draft, setDraft] = useState<Draft>(emptyDraft);
-  const [storage, setStorage] = useState('');
+  const [storage, setStorage] = useState<DraftStore | null>(null);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -45,26 +70,34 @@ export default function LiveQuestionEditor({ number, onboarding = false, onClose
   useEffect(() => {
     let live = true;
     setError('');
+    const apply = (data: EditorQuestion[], store: DraftStore | null) => {
+      if (!data.length) throw new Error('This question is unavailable.');
+      setDraft(readDraft(store));
+      setStorage(store);
+      setRows(orderedQuestions(number, data));
+    };
+    if (preview) {
+      try {
+        const saved = readPlaygroundSaved(number);
+        const data = playgroundQuestions(number).map(question => ({ ...question, ...saved[question.id] }));
+        apply(data, { key: playgroundDraftKey(number), session: true });
+      } catch (err) {
+        if (live) setError(err instanceof Error ? err.message : 'Could not open this question.');
+      }
+      return () => { live = false; };
+    }
     apiService.editorQuestions(number).then(data => {
       if (!live) return;
-      if (!data.length) throw new Error('This question is unavailable.');
       const key = onboarding ? `live_onboarding_draft_${localStorage.getItem('user_id')}_${number}` : '';
-      let initial = emptyDraft();
-      try {
-        const raw = key && localStorage.getItem(key);
-        if (raw) initial = JSON.parse(raw);
-      } catch { /* Recover from an incomplete browser draft. */ }
-      setDraft(initial);
-      setStorage(key);
-      setRows(data.sort((a, b) => a.name.localeCompare(b.name)));
+      apply(data, key ? { key, session: false } : null);
     }).catch(err => { if (live) setError(err.message); });
     return () => { live = false; };
-  }, [number, onboarding, attempt]);
+  }, [number, onboarding, preview, attempt]);
 
   function change(next: Draft) {
     setDraft(next);
     if (storage) {
-      try { localStorage.setItem(storage, JSON.stringify(next)); }
+      try { (storage.session ? sessionStorage : localStorage).setItem(storage.key, JSON.stringify(next)); }
       catch { setError('This browser could not save your draft.'); }
     }
   }
@@ -78,7 +111,7 @@ export default function LiveQuestionEditor({ number, onboarding = false, onClose
   const eligible = items.filter(q => phase === 'span' ? !q.skipMatch : phase === 'me' ? relationship || !q.skipMe : true);
   const chips = items.length > 1;
   const selected = chips ? eligible.find(q => q.id === draft.focus) : eligible[0];
-  const title = number === FEMALE || number === MALE ? 'Gender' : MANDATORY_QUESTION_TITLES[number] || rows[0]?.group || rows[0]?.text;
+  const title = MANDATORY_QUESTION_TITLES[number] || rows[0]?.group || rows[0]?.text;
   const ref = items.find(q => q.me !== null) || items[0];
   const update = (id: string, fields: EditorEdit, focus = draft.focus) =>
     change({ ...draft, focus, edits: { ...draft.edits, [id]: { ...draft.edits[id], ...fields } } });
@@ -88,6 +121,25 @@ export default function LiveQuestionEditor({ number, onboarding = false, onClose
     change({ ...draft, edits });
   };
   const navigate = (index: number) => change({ ...draft, index, focus: '' });
+  const narrowed = (q: (typeof items)[number]) => {
+    if (!q.span) return false;
+    const [min, max] = fullRange(q);
+    return q.span[0] !== min || q.span[1] !== max;
+  };
+  const showClear = Boolean(chips && selected && phase !== 'importance' && (
+    phase === 'span' ? eligible.some(narrowed) : eligible.some(q => q.me !== null)
+  ));
+  const clearAll = () => {
+    const edits = { ...draft.edits };
+    for (const q of eligible) {
+      if (phase === 'span') {
+        if (q.span) edits[q.id] = { ...edits[q.id], span: fullRange(q) };
+      } else if (q.me !== null) {
+        edits[q.id] = { ...edits[q.id], me: null };
+      }
+    }
+    change({ ...draft, focus: phase === 'span' ? draft.focus : '', edits });
+  };
   const next = async () => {
     setError('');
     if (phase !== 'importance') {
@@ -104,44 +156,66 @@ export default function LiveQuestionEditor({ number, onboarding = false, onClose
     }
     setSaving(true);
     try {
-      const edits = { ...draft.edits };
+      const edits = Object.fromEntries(Object.entries(draft.edits).filter(([id]) => rows.some(q => q.id === id)));
       for (const q of items) {
         if (q.me !== null && rows.find(old => old.id === q.id)?.me === null)
           edits[q.id] = { importance: ref.importance, ...edits[q.id] };
       }
+      if (preview) {
+        savePlaygroundAnswer(number, rows, edits);
+        if (storage) sessionStorage.removeItem(storage.key);
+        onSaved();
+        return;
+      }
       await apiService.saveQuestion(number, edits);
-      if (storage) localStorage.removeItem(storage);
+      if (storage) localStorage.removeItem(storage.key);
       await mutate(key => typeof key === 'string' && (key.includes('/answers/') || key.includes('/questions/') || key.endsWith('/' + localStorage.getItem('user_id') + '/')), undefined, { revalidate: true });
       onSaved();
     } catch (err) { setError(err instanceof Error ? err.message : 'Could not save your answer.'); }
     finally { setSaving(false); }
   };
-  const phaseTitle = phase === 'span' ? 'My ideal match' : phase === 'me' ? (relationship ? 'What I’m looking for' : 'Me') : 'Importance';
-  return <OnboardingShell headerBrand={<b>Compatible <span className="text-[#672DB7]">First</span></b>}
-    headerAction={onboarding && <OnboardingLogout resume={number} />}
+  const stepName = MANDATORY_QUESTION_TITLES[number] || title;
+  const canonical = MANDATORY_QUESTION_PROMPTS[number] || '';
+  const groupQuestion = canonical && !items.some(q => q.text === canonical) ? canonical : '';
+  const spoken = groupQuestion || selected?.text || '';
+  const heading = phase === 'importance'
+    ? 'How important is this to you?'
+    : chips
+      ? (spoken ? (phase === 'span' ? idealMatchPrompt(spoken) : spoken) : '')
+      : (phase === 'span' ? idealMatchPrompt(rows[0]?.text || '') : rows[0]?.text || '');
+  return <OnboardingShell headerBrand={<b>Compatible<span className="text-[#672DB7]">First</span></b>}
+    headerAction={onboarding && !preview && <OnboardingLogout resume={number} />}
     onBack={() => draft.index ? navigate(draft.index - 1) : onClose()}
     onNext={next} disabled={!rows.length} loading={saving} nextLabel={phase === 'importance' ? 'Save' : 'Next'}
     progressPercent={rows.length ? 100 * (draft.index + 1) / phases.length : 0}>
-    <div className="mx-auto w-full max-w-xl space-y-5 py-4 text-center">
-      <h1 className="text-2xl font-bold">{title}</h1>
+    <div className="mx-auto w-full min-w-0 max-w-[100%] sm:max-w-[640px] md:max-w-[630px] lg:max-w-[792px]">
+      <OnboardingTitle step={`${number}. ${stepName}`} question={heading} questionKey={groupQuestion ? phase : `${phase}-${selected?.id || 'none'}`} />
       {!!rows.length && <>
-        {phase !== 'importance' && <h2 className="text-lg font-semibold text-purple-900">{phaseTitle}</h2>}
-        {phase !== 'importance' && chips && <>
-          <div aria-hidden={!!selected} className={`grid transition-all duration-300 motion-reduce:transition-none ${selected ? 'grid-rows-[0fr] opacity-0' : 'grid-rows-[1fr] opacity-100'}`}>
-            <p className="overflow-hidden text-sm text-gray-600">Choose each that applies and adjust its value.</p>
-          </div>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{eligible.map(q => {
+        {phase !== 'importance' && chips && (
+          <div className={`flex min-w-0 flex-wrap justify-center gap-2 ${ANSWER_SLIDER_ROW_WIDTH}`}>{eligible.map(q => {
             const active = selected?.id === q.id;
-            const saved = q[phase] !== null;
+            const saved = phase === 'span' ? narrowed(q) : q.me !== null;
+            const width = number === DIET ? 'w-[calc((100%-1rem)/3)]' : 'w-[calc((100%-0.5rem)/2)] md:w-[calc((100%-1rem)/3)]';
+            const shape = `flex min-h-9 ${width} cursor-pointer items-center justify-center rounded-full px-2.5 py-1.5 text-center text-sm font-semibold leading-snug transition-colors`;
             return <button key={q.id} type="button" aria-pressed={saved} aria-expanded={active}
-              className={`min-h-10 cursor-pointer rounded-full border px-2 text-sm font-semibold ${active ? 'border-transparent bg-gradient-to-br from-purple-600 to-purple-900 text-white' : saved ? 'border-purple-700 text-purple-900' : 'border-purple-200 text-purple-800 hover:border-purple-400'}`}
+              className={saved && !active ? `${shape} bg-white text-purple-900 shadow-sm` : `${shape} ring-1 transition-colors ${active ? 'bg-gradient-to-br from-purple-600 to-purple-900 text-white shadow-sm ring-purple-700' : 'bg-white text-purple-900/70 ring-purple-200 hover:ring-purple-400'}`}
+              style={saved && !active ? { border: '1px solid transparent', background: 'linear-gradient(#fff, #fff) padding-box, linear-gradient(to bottom right, #9333ea, #581c87) border-box' } : undefined}
               onClick={() => update(q.id, { [phase]: active ? null : q[phase] ?? (phase === 'span' ? fullRange(q) : q.stops[Math.floor(q.stops.length / 2)]) }, active ? '' : q.id)}>{q.name || q.text}</button>;
           })}</div>
-        </>}
-        {selected && phase !== 'importance' && <div key={phase + selected.id} className={animations.slide}>
-          <p className="mb-4 font-medium">{phase === 'span' ? idealMatchPrompt(selected.text) : selected.text}</p>
-          {phase === 'span' ? <MatchRangeSlider question={selected} span={selected.span || fullRange(selected)} onChange={span => update(selected.id, { span })} />
-            : <AnswerSliderRow hideRowLabel label={selected.text} labels={questionLabels(selected)} value={selected.me ?? selected.stops[Math.floor(selected.stops.length / 2)]} onChange={me => update(selected.id, { me })} />}
+        )}
+        {phase !== 'importance' && chips && (
+          <div className={`${ANSWER_SLIDER_ROW_WIDTH} mt-2 flex h-7 items-end justify-end`}>
+            {showClear && (
+              <button type="button" onClick={clearAll} className={`${animations.clear} cursor-pointer text-sm font-semibold text-black`}>
+                Clear
+              </button>
+            )}
+          </div>
+        )}
+        {selected && phase !== 'importance' && <div key={phase + selected.id} className={`${animations.slide} mt-1`}>
+          {phase === 'span'
+            ? <MatchRangeSlider captions={false} question={selected} span={selected.span || fullRange(selected)} onChange={span => update(selected.id, { span })} />
+            : <AnswerSliderRow gradient hideRowLabel label={selected.text} labels={questionLabels(selected)} value={selected.me ?? selected.stops[Math.floor(selected.stops.length / 2)]} onChange={me => update(selected.id, { me })} />}
         </div>}
         {phase === 'importance' && ref && <>
           <ImportanceBlock value={ref.importance} onChange={importance => patchSelected({ importance })} />

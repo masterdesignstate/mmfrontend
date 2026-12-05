@@ -59,12 +59,15 @@ export function ExtentSlider({
   onChange,
   solid = false,
   stops = [1, 2, 3, 4, 5],
+  gradientThumb = false,
 }: {
   label: string;
   value: Span;
   onChange: (value: Span) => void;
   solid?: boolean;
   stops?: number[];
+  /** Match a gradient chip. The ethnicity samples keep the white importance thumb. */
+  gradientThumb?: boolean;
 }) {
   const scale = stops.map(value => ({ value }));
   const first = stops[0];
@@ -73,7 +76,18 @@ export function ExtentSlider({
   const spanRef = useRef(value);
   const dragRef = useRef<'min' | 'max' | null>(null);
   const pointerRef = useRef<number | null>(null);
+  const suppressRef = useRef<number | null>(null);
+  const gestureRef = useRef<{ x: number; moved: boolean } | null>(null);
+  const lastTapRef = useRef<{ time: number; value: number } | null>(null);
   spanRef.current = value;
+
+  const valueAt = (clientX: number) => {
+    const track = trackRef.current;
+    if (!track) return null;
+    const rect = track.getBoundingClientRect();
+    if (rect.width === 0) return null;
+    return getAnswerValueFromPercentage((clientX - rect.left) / rect.width, scale);
+  };
 
   const moveTo = (clientX: number) => {
     const track = trackRef.current;
@@ -116,8 +130,20 @@ export function ExtentSlider({
       className={`relative flex cursor-pointer select-none items-center pb-0 pt-2 ${ANSWER_SLIDER_ROW_WIDTH}`}
       style={{ touchAction: 'none' }}
       onPointerDown={(event) => {
+        const next = valueAt(event.clientX);
+        const previous = lastTapRef.current;
+        const now = performance.now();
+        if (next !== null && previous && previous.value === next && now - previous.time < 400) {
+          const collapsed = { min: next, max: next };
+          lastTapRef.current = null;
+          suppressRef.current = event.pointerId;
+          spanRef.current = collapsed;
+          onChange(collapsed);
+          return;
+        }
         pointerRef.current = event.pointerId;
         dragRef.current = null;
+        gestureRef.current = { x: event.clientX, moved: false };
         try {
           event.currentTarget.setPointerCapture(event.pointerId);
         } catch {
@@ -126,12 +152,27 @@ export function ExtentSlider({
         moveTo(event.clientX);
       }}
       onPointerMove={(event) => {
+        if (suppressRef.current === event.pointerId) return;
         if (pointerRef.current !== event.pointerId) return;
+        const gesture = gestureRef.current;
+        if (gesture && Math.abs(event.clientX - gesture.x) > 6) gesture.moved = true;
         moveTo(event.clientX);
       }}
       onPointerUp={(event) => {
+        if (suppressRef.current === event.pointerId) {
+          suppressRef.current = null;
+          return;
+        }
+        const gesture = gestureRef.current;
+        const tapped = valueAt(event.clientX);
+        if (gesture && !gesture.moved && tapped !== null) {
+          lastTapRef.current = { time: performance.now(), value: tapped };
+        } else {
+          lastTapRef.current = null;
+        }
         pointerRef.current = null;
         dragRef.current = null;
+        gestureRef.current = null;
         if (event.currentTarget.hasPointerCapture(event.pointerId)) {
           event.currentTarget.releasePointerCapture(event.pointerId);
         }
@@ -190,10 +231,11 @@ export function ExtentSlider({
               aria-valuemin={first}
               aria-valuemax={last}
               aria-valuenow={thumbValue}
-              className="absolute top-1/2 z-30 flex h-7 w-7 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-gray-300 text-sm font-semibold outline-none"
+              className={`absolute top-1/2 z-30 flex h-7 w-7 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border text-sm font-semibold outline-none ${
+                gradientThumb ? 'border-transparent bg-gradient-to-br from-purple-600 to-purple-900 text-white' : 'border-gray-300'
+              }`}
               style={{
-                backgroundColor: 'white',
-                color: MAIN_PURPLE,
+                ...(gradientThumb ? {} : { backgroundColor: 'white', color: MAIN_PURPLE }),
                 boxShadow: '0 2px 8px rgba(0,0,0,0.15), 0 1px 3px rgba(0,0,0,0.1)',
                 left: thumbLeft(thumb === 'min' ? minPercent : maxPercent),
                 zIndex: dragRef.current === thumb || (thumb === 'max' && value.min === value.max) ? 31 : 30,

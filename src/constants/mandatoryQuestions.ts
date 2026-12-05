@@ -112,7 +112,8 @@ const questionRoute = (questionNumber: number) => `/auth/question/${questionNumb
 
 /**
  * The onboarding flow in order. Progress, next/back navigation and the introcard's
- * "resume where you left off" map all read from this list.
+ * "resume where you left off" map all read from this list. Faith follows Religion
+ * and Ideology follows Politics. Their stored numbers stay where they were assigned.
  */
 export const ONBOARDING_STEPS: OnboardingStep[] = [
   {
@@ -210,6 +211,12 @@ export const ONBOARDING_STEPS: OnboardingStep[] = [
     },
   },
   {
+    number: FAITH,
+    label: 'Faith',
+    prompt: 'What faith do you identify with?',
+    route: '/auth/faith',
+  },
+  {
     number: POLITICS,
     label: 'Politics',
     prompt: 'How important is politics in your life?',
@@ -224,6 +231,12 @@ export const ONBOARDING_STEPS: OnboardingStep[] = [
         { value: '5', answer_text: 'RADICAL' },
       ],
     },
+  },
+  {
+    number: IDEOLOGY,
+    label: 'Ideology',
+    prompt: 'What ideology do you identify with?',
+    route: '/auth/ideology',
   },
   {
     number: WANT_KIDS,
@@ -250,19 +263,16 @@ export const ONBOARDING_STEPS: OnboardingStep[] = [
       defaultAnswer: 5,
     },
   },
-  {
-    number: FAITH,
-    label: 'Faith',
-    prompt: 'What faith do you identify with?',
-    route: '/auth/faith',
-  },
-  {
-    number: IDEOLOGY,
-    label: 'Ideology',
-    prompt: 'What ideology do you identify with?',
-    route: '/auth/ideology',
-  },
 ];
+
+/** List order for the mandatory questions. Unknown numbers stay after the known steps. */
+export const compareOnboardingOrder = (a: number, b: number) => {
+  const index = (number: number) => {
+    const found = ONBOARDING_STEPS.findIndex(step => step.number === number);
+    return found === -1 ? ONBOARDING_STEPS.length + number : found;
+  };
+  return index(a) - index(b);
+};
 
 const STEPS_BY_NUMBER = new Map(ONBOARDING_STEPS.map(step => [step.number, step]));
 

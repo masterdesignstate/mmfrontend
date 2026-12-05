@@ -27,6 +27,8 @@ export interface AnswerSliderProps {
   onOtaToggle?: () => void;
   /** Soft purple edge, for the slider the person is answering. */
   highlighted?: boolean;
+  /** Gradient fill and thumb, matching a gradient answer chip. */
+  gradient?: boolean;
   /** A drag, or an Open to All tap, finished. A tap that does not move the thumb does not settle. */
   onSettled?: () => void;
 }
@@ -50,6 +52,7 @@ export default function AnswerSlider({
   otaEnabled = false,
   onOtaToggle,
   highlighted = false,
+  gradient = false,
   onSettled,
 }: AnswerSliderProps) {
   const trackRef = useRef<HTMLDivElement>(null);
@@ -213,22 +216,25 @@ export default function AnswerSlider({
     >
       <div ref={trackRef} className="relative h-5 w-full">
         {!isOpenToAll && (
-          <span className="pointer-events-none absolute left-2 top-1/2 z-10 -translate-y-1/2 text-xs text-gray-500">
+          <span className={`pointer-events-none absolute left-2 top-1/2 z-10 -translate-y-1/2 text-xs ${gradient && displayPosition > 0 ? 'text-white' : 'text-gray-500'}`}>
             {minValue}
           </span>
         )}
 
         {!isOpenToAll &&
-          answerValues.slice(1, -1).map(markerValue => (
+          answerValues.slice(1, -1).map(markerValue => {
+            const markerPosition = getAnswerValuePosition(markerValue, valueLabels);
+            return (
             <span
               key={markerValue}
-              className="pointer-events-none absolute top-1/2 z-10 -translate-x-1/2 -translate-y-1/2 text-xs text-gray-500"
-              style={{ left: `${getAnswerValuePosition(markerValue, valueLabels)}%` }}
+              className={`pointer-events-none absolute top-1/2 z-10 -translate-x-1/2 -translate-y-1/2 text-xs ${gradient && markerPosition <= displayPosition ? 'text-white' : 'text-gray-500'}`}
+              style={{ left: `${markerPosition}%` }}
               aria-hidden
             >
               {markerValue}
             </span>
-          ))}
+            );
+          })}
 
         {isOpenToAll && (
           <div
@@ -239,7 +245,7 @@ export default function AnswerSlider({
         )}
 
         <div
-          className={`h-5 w-full rounded-[20px] border transition-[border-color,box-shadow] duration-300 ${
+          className={`relative h-5 w-full overflow-hidden rounded-[20px] border transition-[border-color,box-shadow] duration-300 ${
             isOpenToAll ? 'mobile-ota-track-glow' : ''
           }`}
           style={{
@@ -249,14 +255,22 @@ export default function AnswerSlider({
               ? '0 0 6px rgba(103, 45, 183, 0.16)'
               : '0 0 0 rgba(103, 45, 183, 0)',
           }}
-        />
+        >
+          {gradient && !isOpenToAll && displayPosition > 0 && (
+            <div
+              className="absolute inset-y-0 left-0 bg-gradient-to-br from-purple-600 to-purple-900"
+              style={{ width: `${displayPosition}%` }}
+            />
+          )}
+        </div>
 
         {!isOpenToAll && (
           <div
             className="pointer-events-none absolute top-1/2 z-30 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full border border-gray-300 text-sm font-semibold"
             style={{
-              backgroundColor: isImportance ? 'white' : '#672DB7',
-              boxShadow: isImportance
+              backgroundColor: isImportance || gradient ? 'white' : '#672DB7',
+              color: isImportance || gradient ? '#672DB7' : 'white',
+              boxShadow: isImportance || gradient
                 ? '0 2px 8px rgba(0,0,0,0.15), 0 1px 3px rgba(0,0,0,0.1)'
                 : '0 1px 3px rgba(0,0,0,0.12)',
               left:
@@ -267,12 +281,12 @@ export default function AnswerSlider({
                   : `calc(${displayPosition}% - ${THUMB_PX / 2}px)`,
             }}
           >
-            <span style={{ color: isImportance ? '#672DB7' : 'white' }}>{displayValue}</span>
+            <span style={{ color: isImportance || gradient ? '#672DB7' : 'white' }}>{displayValue}</span>
           </div>
         )}
 
         {!isOpenToAll && (
-          <span className="pointer-events-none absolute right-2 top-1/2 z-10 -translate-y-1/2 text-xs text-gray-500">
+          <span className={`pointer-events-none absolute right-2 top-1/2 z-10 -translate-y-1/2 text-xs ${gradient && displayPosition === 100 ? 'text-white' : 'text-gray-500'}`}>
             {maxValue}
           </span>
         )}

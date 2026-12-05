@@ -1848,7 +1848,7 @@ function QuestionEditPageContent() {
                 </div>
               )}
             </div>
-            <p className={`text-base sm:text-xl lg:text-2xl xl:text-3xl font-bold text-black break-words ${questionNumber === RELATIONSHIP ? 'mb-3 sm:mb-4' : 'mb-3 sm:mb-8 lg:mb-12'}`}>
+            <p className={`text-base sm:text-xl lg:text-2xl xl:text-3xl font-normal text-black break-words ${questionNumber === RELATIONSHIP ? 'mb-3 sm:mb-4' : 'mb-3 sm:mb-8 lg:mb-12'}`}>
               {getQuestionSubtitle(questionNumber, questions?.[0])}
             </p>
           </div>
@@ -1980,14 +1980,19 @@ function QuestionEditPageWrapper() {
 
   const params = useParams<{ id: string }>();
   const router = useRouter();
+  const number = Number(params.id);
   const leave = () => document.referrer.startsWith(location.origin) || window.history.state?.__NA && window.history.length > 1 ? router.back() : router.replace('/questions');
-  if (isDemo) {
-    return <QuestionEditPageContent />;
+  if (isDemo || !isMandatoryQuestionNumber(number)) {
+    return isDemo ? <QuestionEditPageContent /> : (
+      <ProtectedPageGate>
+        <QuestionEditPageContent />
+      </ProtectedPageGate>
+    );
   }
 
   return (
     <ProtectedPageGate>
-      <LiveQuestionEditor key={params.id} number={Number(params.id)} onClose={leave} onSaved={leave} />
+      <LiveQuestionEditor key={params.id} number={number} onClose={leave} onSaved={leave} />
     </ProtectedPageGate>
   );
 }

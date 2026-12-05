@@ -243,6 +243,8 @@ export interface AnswerSliderRowProps extends RowControlsProps {
   className?: string;
   /** Soft purple edge on the track. */
   highlighted?: boolean;
+  /** Gradient fill and thumb, matching a gradient answer chip. */
+  gradient?: boolean;
   /** The thumb was dragged, or Open to All was toggled. */
   onSettled?: () => void;
 }
@@ -276,6 +278,7 @@ export default function AnswerSliderRow({
   compactMobile = false,
   className = '',
   highlighted = false,
+  gradient = false,
   onSettled,
   ...controls
 }: AnswerSliderRowProps) {
@@ -381,6 +384,7 @@ export default function AnswerSliderRow({
           otaEnabled={!readOnly && Boolean(controls.showOta)}
           onOtaToggle={controls.onOtaToggle}
           highlighted={highlighted}
+          gradient={gradient}
           onSettled={onSettled}
         />
         {/* Scale captions live under the slider. Every caption is on at all times for a

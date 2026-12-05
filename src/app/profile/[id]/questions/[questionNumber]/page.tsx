@@ -774,7 +774,7 @@ export default function ReadOnlyQuestionViewPage() {
             <h1 className="text-3xl font-bold text-black mb-2">
               {getQuestionHeading(questionNumber, questions?.[0])}
             </h1>
-            <p className="text-3xl font-bold text-black mb-12">
+            <p className="text-3xl font-normal text-black mb-12">
               {getQuestionSubtitle(questionNumber, questions?.[0])}
             </p>
           </div>

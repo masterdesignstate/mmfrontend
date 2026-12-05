@@ -21,7 +21,7 @@ export default function MandatoryQuestionsSample({ variant, cards }: {
   if (variant === 'cards' && cards) {
     return (
       <OnboardingShell
-        headerBrand={<span className="font-bold tracking-tight text-gray-950">Compatible <span className="text-[#672DB7]">First</span></span>}
+        headerBrand={<span className="font-bold tracking-tight text-gray-950">Compatible<span className="text-[#672DB7]">First</span></span>}
         headerAction={cards.headerAction}
         onNext={cards.onNext}
         nextLabel={cards.ethnicityAnswered ? 'Review Ethnicity' : 'Start'}
@@ -29,7 +29,7 @@ export default function MandatoryQuestionsSample({ variant, cards }: {
       >
         <div className="mx-auto w-full max-w-xl pb-2">
           <div className="mb-5 rounded-3xl border border-purple-100 bg-gradient-to-br from-purple-100 via-purple-50 to-white px-5 py-7 sm:mb-6 sm:px-8 sm:py-9">
-            <h1 className="text-3xl font-bold tracking-tight text-gray-950 sm:text-4xl">Mandatory <span className="text-[#672DB7]">questions</span></h1>
+            <h1 className="text-3xl font-bold tracking-tight text-gray-950 sm:text-4xl">Mandatory <span className="text-[#672DB7]">Questions</span></h1>
             <p className="mt-3 max-w-md text-sm leading-relaxed text-gray-700 sm:text-base">
               Share what makes you who you are and what matters to you in a match. Everyone answers these questions before appearing in Results.
             </p>
@@ -45,7 +45,7 @@ export default function MandatoryQuestionsSample({ variant, cards }: {
     <OnboardingShell headerTitle="CompatibleFirst" onNext={() => {}} nextLabel="Start">
       <div className="mx-auto w-full max-w-xl pb-2">
         <div className="mb-4 text-center sm:mb-6">
-          <h1 className="text-lg font-bold text-black sm:text-2xl lg:text-3xl">Mandatory questions</h1>
+          <h1 className="text-lg font-bold text-black sm:text-2xl lg:text-3xl">Mandatory Questions</h1>
           <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-gray-500 sm:text-base">
             Everyone answers these before their profile can appear in Results. You’ll answer each
             one for yourself and for your ideal match.
