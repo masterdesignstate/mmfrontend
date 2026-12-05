@@ -583,20 +583,27 @@ function SettingsPageContent() {
         <section className="mb-4 rounded-lg border border-gray-200 bg-white shadow-sm">
           <h2 className="border-b border-gray-200 px-5 py-3 text-base font-semibold text-gray-900">Search visibility</h2>
           <div className="px-5 py-4">
-            <label className="flex items-start justify-between gap-4 text-sm text-gray-900">
+            <div className="flex items-start justify-between gap-4 text-sm text-gray-900">
               <span>
-                <span className="block font-medium">Let excluded users find me in search</span>
+                <span id="excluded-search-label" className="block font-medium">Let excluded users find me in search</span>
                 <span className="mt-1 block text-gray-600">People outside your match preferences can find and open your profile when they search for you. Your profile stays hidden in their regular Results.</span>
               </span>
-              <input
-                type="checkbox"
+              <button
+                type="button"
                 role="switch"
-                checked={allowExcludedSearch}
-                onChange={event => void changeSearchPreference(event.target.checked)}
+                aria-checked={allowExcludedSearch}
+                aria-labelledby="excluded-search-label"
+                onClick={() => void changeSearchPreference(!allowExcludedSearch)}
                 disabled={!searchPreferenceLoaded || savingSearchPreference}
-                className="mt-0.5 h-5 w-5 shrink-0 accent-[#672DB7]"
-              />
-            </label>
+                className="relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed shrink-0 mt-0.5"
+                style={{ backgroundColor: allowExcludedSearch ? '#672DB7' : '#ADADAD' }}
+              >
+                <span
+                  className="inline-block h-5 w-5 transform rounded-full bg-white transition-transform shadow"
+                  style={{ transform: allowExcludedSearch ? 'translateX(20px)' : 'translateX(2px)' }}
+                />
+              </button>
+            </div>
             {searchPreferenceError && <p role="alert" className="mt-2 text-sm text-red-700">{searchPreferenceError}</p>}
           </div>
         </section>

@@ -32,7 +32,7 @@ import NavLogo from '@/components/NavLogo';
 import MatchCelebration from '@/components/MatchCelebration';
 import ProtectedPageGate from '@/components/ProtectedPageGate';
 import { useDismissOnOutside } from '@/hooks/useDismissOnOutside';
-import { rememberProfileSearchGrant, rememberProfileCard } from '@/utils/profileSearchGrant';
+import { rememberProfileSearchGrant } from '@/utils/profileSearchGrant';
 import { getDistance } from '@/utils/distance';
 import { isOverLimit } from '@/utils/textLimits';
 import posthog from 'posthog-js';
@@ -2278,7 +2278,6 @@ function ResultsPageContent() {
                   <CardWithProgressBorder percentage={compatibilityScore} variant={cardVariant}>
                     <div
                       onClick={() => {
-                        rememberProfileCard(profile.user.id, profilePhoto, profile.user.first_name || profile.user.username);
                         const fromSearch = Boolean(searchTerm.trim() && profile.profileSearchGrant);
                         if (fromSearch && profile.profileSearchGrant) {
                           rememberProfileSearchGrant(profile.user.id, profile.profileSearchGrant);

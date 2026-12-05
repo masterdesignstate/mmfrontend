@@ -4,8 +4,8 @@ import Link from 'next/link';
 import { useParams, usePathname, useRouter, useSearchParams, useSelectedLayoutSegment } from 'next/navigation';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { apiService } from '@/services/api';
-import { readProfileSearchGrant, profileCardBackdrop } from '@/utils/profileSearchGrant';
-import ProfileLoader, { ProfileLoadingContext } from './ProfileLoader';
+import { readProfileSearchGrant } from '@/utils/profileSearchGrant';
+import ProfileLoader, { ProfileBackdropContext, ProfileLoadingContext } from './ProfileLoader';
 
 type Access = 'checking' | 'available' | 'unavailable' | 'error';
 
@@ -54,49 +54,54 @@ function ProfileAccess({ profileId, fromSearch, isProfilePage, children }: {
     );
   }
 
-  const unavailable = access === 'unavailable';
-  const card = unavailable ? profileCardBackdrop(profileId) : undefined;
+  if (access === 'unavailable') {
+    return (
+      <div className="relative isolate min-h-dvh overflow-hidden">
+        {/* Their real profile, blurred and inert behind the dialog. */}
+        <div aria-hidden="true" inert className="pointer-events-none fixed inset-0 -z-10 select-none overflow-hidden blur-md">
+          <ProfileBackdropContext.Provider value={true}>{children}</ProfileBackdropContext.Provider>
+        </div>
+        <div className="fixed inset-0 -z-10 bg-black/30" />
+        <div className="grid min-h-dvh place-items-center px-4">
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="profile-access-title"
+            className="w-full max-w-sm rounded-2xl bg-white p-6 text-center shadow-lg"
+          >
+            <h1 id="profile-access-title" className="text-xl font-bold text-gray-950">Profile unavailable</h1>
+            <button
+              type="button"
+              autoFocus
+              onClick={() => {
+                if (window.history.length > 1) router.back();
+                else router.replace('/results');
+              }}
+              className="mt-5 cursor-pointer rounded-full bg-[#672DB7] px-6 py-2 text-sm font-semibold text-white"
+            >
+              Back
+            </button>
+          </section>
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <div className="relative isolate grid min-h-dvh place-items-center overflow-hidden bg-gray-100 px-4">
-      {unavailable && <div aria-hidden="true" inert className="pointer-events-none absolute inset-0 -z-10">
-        <div className="mx-auto max-w-3xl space-y-5 p-5 blur-sm">
-          <div className="h-14 rounded-xl bg-white" />
-          <div className="h-60 overflow-hidden rounded-3xl bg-gradient-to-br from-purple-100 to-slate-200">{card && <img src={card.photo} alt="" className="h-full w-full object-cover" />}</div>
-          <div className="rounded-2xl bg-white p-6"><div className="mb-4 h-20 w-20 rounded-full bg-gray-200" />{card ? <p className="font-semibold">{card.name}</p> : <div className="h-4 w-1/3 rounded bg-gray-200" />}</div>
-          <div className="h-52 rounded-2xl bg-white" />
-        </div><div className="absolute inset-0 bg-black/35" />
-      </div>}
+    <div className="grid min-h-dvh place-items-center bg-gray-100 px-4">
       <section
         role="dialog"
         aria-modal="true"
         aria-labelledby="profile-access-title"
         className="w-full max-w-sm rounded-2xl border border-purple-100 bg-white p-6 text-center shadow-lg"
       >
-        <h1 id="profile-access-title" className="text-xl font-bold text-gray-950">
-          {unavailable ? 'Profile unavailable' : 'Could not check profile access'}
-        </h1>
-        <p className="mt-2 text-sm text-gray-600">
-          {unavailable ? 'You can return to where you were or go to Results.' : 'Try again or sign in to refresh your session.'}
-        </p>
+        <h1 id="profile-access-title" className="text-xl font-bold text-gray-950">Could not check profile access</h1>
+        <p className="mt-2 text-sm text-gray-600">Try again or sign in to refresh your session.</p>
         <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
-          {unavailable && (
-            <button
-              type="button"
-              onClick={() => {
-                if (window.history.length > 1) router.back();
-                else router.replace('/results');
-              }}
-              className="rounded-full bg-[#672DB7] px-4 py-2 text-sm font-semibold text-white"
-            >
-              Back
-            </button>
-          )}
-          {!unavailable && (
-            <button type="button" onClick={retry} className="rounded-full bg-[#672DB7] px-4 py-2 text-sm font-semibold text-white">
-              Try again
-            </button>
-          )}
-          {!unavailable && <Link href="/auth/login" className="text-sm font-semibold text-[#672DB7] underline">Sign in</Link>}
+          <button type="button" onClick={retry} className="rounded-full bg-[#672DB7] px-4 py-2 text-sm font-semibold text-white">
+            Try again
+          </button>
+          <Link href="/auth/login" className="text-sm font-semibold text-[#672DB7] underline">Sign in</Link>
           <Link href="/results" className="rounded-full border border-purple-200 px-4 py-2 text-sm font-semibold text-[#672DB7]">
             Results
           </Link>

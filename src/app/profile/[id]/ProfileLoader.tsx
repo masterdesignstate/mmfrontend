@@ -3,6 +3,8 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useState } from 'react';
 
 export const ProfileLoadingContext = createContext<(loading: boolean) => void>(() => {});
+/** True when the profile renders blurred behind the Profile unavailable dialog. */
+export const ProfileBackdropContext = createContext(false);
 
 export function useProfileLoading(loading: boolean) {
   const setLoading = useContext(ProfileLoadingContext);

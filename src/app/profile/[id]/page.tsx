@@ -2,7 +2,7 @@
 
 export const dynamic = 'force-dynamic';
 
-import React, { useState, useEffect, useMemo, useRef, useCallback, useLayoutEffect } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback, useLayoutEffect, useContext } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter, useParams, useSearchParams } from 'next/navigation';
@@ -17,7 +17,7 @@ import AboutMeSection from '@/components/AboutMeSection';
 import AskQuestionPicker, { type AskableQuestion } from '@/components/AskQuestionPicker';
 import PromptToAnswerButton from '@/components/PromptToAnswerButton';
 import ProfileStatsRow from '@/components/ProfileStatsRow';
-import { useProfileLoading } from './ProfileLoader';
+import { ProfileBackdropContext, useProfileLoading } from './ProfileLoader';
 import ProfilePromptCards from '@/components/ProfilePromptCards';
 import ProfilePhotoGallery from '@/components/ProfilePhotoGallery';
 import NoteReveal from '@/components/NoteReveal';
@@ -216,6 +216,8 @@ export default function UserProfilePage() {
   const [currentUserAnswers, setCurrentUserAnswers] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   useProfileLoading(loading);
+  // Behind the Profile unavailable dialog this is not a real view.
+  const isBackdrop = useContext(ProfileBackdropContext);
   const [error, setError] = useState<string>('');
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const [tagsFromProfileUser, setTagsFromProfileUser] = useState<string[]>([]);
@@ -851,7 +853,7 @@ export default function UserProfilePage() {
           }
         }
 
-        posthog.capture('profile_viewed', { viewed_user_id: userId });
+        if (!isBackdrop) posthog.capture('profile_viewed', { viewed_user_id: userId });
       } catch (error) {
         console.error('Error fetching profile:', error);
         setError(error instanceof Error ? error.message : 'Failed to load profile');
@@ -861,7 +863,7 @@ export default function UserProfilePage() {
     };
 
     fetchProfile();
-  }, [userId, answerRevision]);
+  }, [userId, answerRevision, isBackdrop]);
 
   useEffect(() => {
     const refresh = () => setAnswerRevision(revision => revision + 1);
