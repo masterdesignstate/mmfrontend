@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import OnboardingShell from '@/components/OnboardingShell';
 import MandatoryQuestionList from '@/components/MandatoryQuestionList';
@@ -10,7 +10,7 @@ import {
 } from '@/constants/mandatoryQuestions';
 import { clearPlayground, readPlaygroundAnswered } from './playgroundQuestions';
 
-export default function OnboardingPlaygroundPage() {
+function OnboardingPlayground() {
   const router = useRouter();
   const params = useSearchParams();
   const selected = Number(params.get('question'));
@@ -90,5 +90,13 @@ export default function OnboardingPlaygroundPage() {
         )}
       </div>
     </OnboardingShell>
+  );
+}
+
+export default function OnboardingPlaygroundPage() {
+  return (
+    <Suspense fallback={null}>
+      <OnboardingPlayground />
+    </Suspense>
   );
 }
