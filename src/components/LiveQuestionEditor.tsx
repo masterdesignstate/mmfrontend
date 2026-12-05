@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { mutate } from 'swr';
 import { apiService, type EditorEdit, type EditorQuestion } from '@/services/api';
@@ -55,6 +55,23 @@ export function OnboardingLogout({ resume }: { resume?: number }) {
         router.replace('/auth/login');
       } catch { setError('Could not log out. Try again.'); }
     }}>Log out</button>{error && <p role="alert">{error}</p>}</div>;
+}
+
+function SliderDrawer<T extends { id: string }>({ open, question, children }: {
+  open: boolean;
+  question: T | undefined;
+  children: (question: T) => ReactNode;
+}) {
+  const held = useRef<T | null>(question ?? null);
+  if (question) held.current = question;
+  const shown = question ?? held.current;
+  return (
+    <div className={`${animations.drawer} ${open ? animations.open : ''}`}>
+      <div inert={open ? undefined : true}>
+        {shown && <div key={shown.id} className={`${animations.enter} mb-1 mt-1 pb-3`}>{children(shown)}</div>}
+      </div>
+    </div>
+  );
 }
 
 export default function LiveQuestionEditor({ number, onboarding = false, preview = false, onClose, onSaved }: {
@@ -212,10 +229,15 @@ export default function LiveQuestionEditor({ number, onboarding = false, preview
             )}
           </div>
         )}
-        {selected && phase !== 'importance' && <div key={phase + selected.id} className={`${animations.slide} mt-1`}>
+        {phase !== 'importance' && chips && <SliderDrawer open={Boolean(selected)} question={selected}>
+          {(shown) => phase === 'span'
+            ? <MatchRangeSlider captions={false} question={shown} span={shown.span || fullRange(shown)} onChange={span => update(shown.id, { span })} />
+            : <AnswerSliderRow hideRowLabel label={shown.text} labels={questionLabels(shown)} value={shown.me ?? shown.stops[Math.floor(shown.stops.length / 2)]} onChange={me => update(shown.id, { me })} />}
+        </SliderDrawer>}
+        {phase !== 'importance' && !chips && selected && <div key={phase + selected.id} className={`${animations.slide} mt-1`}>
           {phase === 'span'
             ? <MatchRangeSlider captions={false} question={selected} span={selected.span || fullRange(selected)} onChange={span => update(selected.id, { span })} />
-            : <AnswerSliderRow gradient hideRowLabel label={selected.text} labels={questionLabels(selected)} value={selected.me ?? selected.stops[Math.floor(selected.stops.length / 2)]} onChange={me => update(selected.id, { me })} />}
+            : <AnswerSliderRow hideRowLabel label={selected.text} labels={questionLabels(selected)} value={selected.me ?? selected.stops[Math.floor(selected.stops.length / 2)]} onChange={me => update(selected.id, { me })} />}
         </div>}
         {phase === 'importance' && ref && <>
           <ImportanceBlock value={ref.importance} onChange={importance => patchSelected({ importance })} />
