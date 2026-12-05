@@ -12,7 +12,7 @@ import { FEMALE, MALE, MANDATORY_QUESTION_PROMPTS } from '@/constants/mandatoryQ
 export default function MandatoryPage() {
   const router = useRouter();
   const [user, setUser] = useState<string | null>(null);
-  const { mandatoryQuestionNumbers, answerCounts, genderAnswerCount, metadataError } = useQuestionMetadata();
+  const { mandatoryQuestionNumbers, metadataError } = useQuestionMetadata();
   const { answeredQuestionNumbers, answeredLoading, answeredError } = useAnsweredQuestions(user);
   useEffect(() => {
     const id = localStorage.getItem('user_id');
@@ -32,7 +32,6 @@ export default function MandatoryPage() {
   const rows = numbers.map(number => ({
     number, prompt: number === FEMALE ? 'Gender' : MANDATORY_QUESTION_PROMPTS[number],
     answered: answeredQuestionNumbers.includes(number) || (number === FEMALE && answeredQuestionNumbers.includes(MALE)),
-    count: number === FEMALE ? genderAnswerCount : answerCounts[number],
     href: '/auth/question/' + number,
   }));
   useEffect(() => {
@@ -55,7 +54,7 @@ export default function MandatoryPage() {
         <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Mandatory <span className="text-[#672DB7]">questions</span></h1>
         <p className="mt-3 text-sm leading-relaxed text-gray-700">Share what makes you who you are and what matters to you in a match. Everyone answers these questions before appearing in Results.</p>
       </div>
-      {error ? <p role="alert">Could not load your questions. <button onClick={() => location.reload()}>Retry</button></p> : <MandatoryQuestionList rows={rows} />}
+      {error ? <p role="alert">Could not load your questions. <button onClick={() => location.reload()}>Retry</button></p> : <MandatoryQuestionList rows={rows} showCounts={false} />}
     </div>
   </OnboardingShell>;
 }

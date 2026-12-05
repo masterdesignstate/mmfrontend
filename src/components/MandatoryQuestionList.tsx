@@ -21,10 +21,10 @@ export function QuestionAnswerCount({ count }: { count?: number }) {
   );
 }
 
-export default function MandatoryQuestionList({ rows }: { rows: MandatoryQuestionRow[] }) {
+export default function MandatoryQuestionList({ rows, showCounts = true }: { rows: MandatoryQuestionRow[]; showCounts?: boolean }) {
   return (
     <section aria-label="Mandatory questions">
-      <div className="mb-2 flex justify-end pr-2.5 text-xs font-medium text-black sm:pr-4 sm:text-sm">Times Answered</div>
+      {showCounts && <div className="mb-2 flex justify-end pr-2.5 text-xs font-medium text-black sm:pr-4 sm:text-sm">Times Answered</div>}
       <ol className="space-y-2">
         {rows.map(({ number, prompt, answered, count, href }) => {
           const classes = `flex items-center justify-between gap-2 rounded-lg border px-2.5 py-3 sm:gap-3 sm:px-4 sm:py-4 ${
@@ -39,7 +39,7 @@ export default function MandatoryQuestionList({ rows }: { rows: MandatoryQuestio
                   {answered && <span className="text-xs text-[#672DB7] sm:text-sm">✓ Answered</span>}
                 </div>
               </div>
-              <QuestionAnswerCount count={count} />
+              {showCounts && <QuestionAnswerCount count={count} />}
             </>
           );
           return (
