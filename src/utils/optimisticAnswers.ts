@@ -3,7 +3,7 @@
  * The server list can still be the one fetched when the list opened, so the
  * checkmark has to survive that stale response.
  */
-let optimistic = new Set<number>();
+const optimistic = new Set<number>();
 const listeners = new Set<() => void>();
 
 const notify = () => listeners.forEach(listener => listener());
@@ -22,5 +22,7 @@ export function unmarkQuestionAnswered(number: number) {
 
 export function subscribeOptimisticAnswered(listener: () => void) {
   listeners.add(listener);
-  return () => listeners.delete(listener);
+  return () => {
+    listeners.delete(listener);
+  };
 }

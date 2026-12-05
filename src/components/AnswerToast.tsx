@@ -46,5 +46,7 @@ export default function AnswerToastHost() {
 function subscribe(listener: (toast: AnswerToastMessage | null) => void) {
   listeners.add(listener);
   listener(current);
-  return () => listeners.delete(listener);
+  return () => {
+    listeners.delete(listener);
+  };
 }
