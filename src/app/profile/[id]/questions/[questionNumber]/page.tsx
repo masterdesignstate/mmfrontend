@@ -9,6 +9,7 @@ import {
   CIGARETTES,
   EXERCISE,
   HAVE_KIDS,
+  MARIJUANA,
   MANDATORY_QUESTION_PROMPTS,
   MANDATORY_QUESTION_TITLES,
   POLITICS,
@@ -97,7 +98,7 @@ const WANT_KIDS_SCALE_LABELS = WANT_KIDS_LABELS.map(label => label.answer_text ?
 const HAVE_KIDS_SCALE_LABELS = ["DON'T HAVE", 'HAVE'];
 
 const getScaleLabelsForQuestion = (questionNumber: number) => {
-  if ([EXERCISE, ALCOHOL, CIGARETTES, VAPE, RELIGION].includes(questionNumber)) {
+  if ([EXERCISE, ALCOHOL, CIGARETTES, VAPE, MARIJUANA, RELIGION].includes(questionNumber)) {
     return FREQUENCY_SCALE_LABELS;
   }
   if (questionNumber === POLITICS) return POLITICS_SCALE_LABELS;

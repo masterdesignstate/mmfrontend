@@ -4,6 +4,7 @@ import "./globals.css";
 import SWRProvider from "@/providers/SWRProvider";
 import PostHogProvider from "@/providers/PostHogProvider";
 import { ImpostorBanner } from "@/components/ImpostorBanner";
+import AnswerToastHost from "@/components/AnswerToast";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -49,7 +50,10 @@ export default function RootLayout({
       >
         <PostHogProvider>
           <ImpostorBanner />
-          <SWRProvider>{children}</SWRProvider>
+          <SWRProvider>
+            {children}
+            <AnswerToastHost />
+          </SWRProvider>
         </PostHogProvider>
       </body>
     </html>

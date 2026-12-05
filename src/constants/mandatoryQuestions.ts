@@ -7,7 +7,9 @@ import { DEFAULT_SCALE_LABELS } from '@/constants/answerLabels';
  * Gender, Habits and Kids used to pack two or three sub-questions behind a single
  * `question_number`, which forced the onboarding page to label every slider row. They are
  * now standalone questions. Faith and Ideology were optional until September 2026, when they
- * joined the mandatory block, so it runs 1..16 and optional questions start at 17.
+ * joined the mandatory block. Marijuana follows Vape, so the block runs 1..17 and
+ * optional questions start at 18. Religion and everything after it moved up by one;
+ * their answers stayed on the same questions.
  * Import from here rather than writing the literals — the numbers appear in routing,
  * scale captions, exclusion rules and profile icons, and they are easy to miss one at a time.
  *
@@ -23,12 +25,13 @@ export const EXERCISE = 7;
 export const ALCOHOL = 8;
 export const CIGARETTES = 9;
 export const VAPE = 10;
-export const RELIGION = 11;
-export const POLITICS = 12;
-export const WANT_KIDS = 13;
-export const HAVE_KIDS = 14;
-export const FAITH = 15;
-export const IDEOLOGY = 16;
+export const MARIJUANA = 11;
+export const RELIGION = 12;
+export const POLITICS = 13;
+export const WANT_KIDS = 14;
+export const HAVE_KIDS = 15;
+export const FAITH = 16;
+export const IDEOLOGY = 17;
 
 export const LAST_MANDATORY_QUESTION_NUMBER = IDEOLOGY;
 export const FIRST_OPTIONAL_QUESTION_NUMBER = LAST_MANDATORY_QUESTION_NUMBER + 1;
@@ -52,7 +55,7 @@ export const GROUPED_MANDATORY_NUMBERS: number[] = [ETHNICITY, EDUCATION, DIET, 
  * except Relationship (four rows) and the grouped pickers.
  */
 export const SINGLE_SLIDER_QUESTION_NUMBERS = [
-  FEMALE, MALE, EXERCISE, ALCOHOL, CIGARETTES, VAPE, RELIGION, POLITICS, WANT_KIDS, HAVE_KIDS,
+  FEMALE, MALE, EXERCISE, ALCOHOL, CIGARETTES, VAPE, MARIJUANA, RELIGION, POLITICS, WANT_KIDS, HAVE_KIDS,
 ] as const;
 
 /**
@@ -112,8 +115,8 @@ const questionRoute = (questionNumber: number) => `/auth/question/${questionNumb
 
 /**
  * The onboarding flow in order. Progress, next/back navigation and the introcard's
- * "resume where you left off" map all read from this list. Faith follows Religion
- * and Ideology follows Politics. Their stored numbers stay where they were assigned.
+ * "resume where you left off" map all read from this list. Marijuana follows Vape.
+ * Faith follows Religion and Ideology follows Politics, so the walk is not numeric.
  */
 export const ONBOARDING_STEPS: OnboardingStep[] = [
   {
@@ -197,6 +200,16 @@ export const ONBOARDING_STEPS: OnboardingStep[] = [
     route: questionRoute(VAPE),
     question: {
       id: '07453d3e-5f22-4b73-9cd5-a09520b412b5',
+      labels: FREQUENCY_LABELS,
+    },
+  },
+  {
+    number: MARIJUANA,
+    label: 'Marijuana',
+    prompt: 'How often do you smoke marijuana?',
+    route: questionRoute(MARIJUANA),
+    question: {
+      id: 'c4a1e8d2-6b37-4f91-8d5a-1e9c0b7a3f64',
       labels: FREQUENCY_LABELS,
     },
   },

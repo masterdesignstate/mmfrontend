@@ -54,6 +54,15 @@ body {
   animation: question-side-in 280ms ease-out;
 }
 
+@keyframes answer-toast-in {
+  from { opacity: 0; transform: translateY(-10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.answer-toast-in {
+  animation: answer-toast-in 320ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
 @keyframes mobile-ota-track-glow {
   0% {
     box-shadow: 0 0 0 rgba(103, 45, 183, 0);
@@ -97,7 +106,8 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .mobile-ota-track-glow,
   .mobile-ota-thumb-glow,
-  .mobile-value-label-in {
+  .mobile-value-label-in,
+  .answer-toast-in {
     animation: none;
   }
 }

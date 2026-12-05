@@ -2,6 +2,7 @@ import {
   ALCOHOL,
   CIGARETTES,
   EDUCATION,
+  MARIJUANA,
   ETHNICITY,
   FAITH,
   FEMALE,
@@ -29,7 +30,7 @@ export const HAVE_KIDS_EXCLUSION_VALUES = [1, 5];
 
 // Exclusions are scale-based for these even where the answer UI is grouped.
 const FULL_SCALE_EXCLUSION_NUMBERS = new Set<number>([
-  FEMALE, MALE, ETHNICITY, ALCOHOL, CIGARETTES, VAPE, RELIGION, FAITH,
+  FEMALE, MALE, ETHNICITY, ALCOHOL, CIGARETTES, VAPE, MARIJUANA, RELIGION, FAITH,
 ]);
 
 const uniqueSortedValues = (values: number[]) =>

@@ -863,6 +863,12 @@ export default function UserProfilePage() {
     fetchProfile();
   }, [userId, answerRevision]);
 
+  useEffect(() => {
+    const refresh = () => setAnswerRevision(revision => revision + 1);
+    window.addEventListener('question-saved', refresh);
+    return () => window.removeEventListener('question-saved', refresh);
+  }, []);
+
   // Check for matches on page load and show celebrations for uncelebrated matches
   // Helper function to create a consistent match key from two user IDs
   const getMatchKey = (userId1: string, userId2: string): string => {
@@ -3756,7 +3762,7 @@ export default function UserProfilePage() {
           <div className="mx-auto max-w-3xl">
             <LiveQuestionEditor key={selectedQuestionNumber} number={selectedQuestionNumber}
               onClose={handleLeaveAnswerForm}
-              onSaved={() => { setAnswerRevision(revision => revision + 1); handleLeaveAnswerForm(); }} />
+              onSaved={handleLeaveAnswerForm} />
           </div>
         </div>
       )}

@@ -4,6 +4,8 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { mutate } from 'swr';
 import { apiService, type EditorEdit, type EditorQuestion } from '@/services/api';
+import { showAnswerToast } from '@/components/AnswerToast';
+import { markQuestionAnswered, unmarkQuestionAnswered } from '@/utils/optimisticAnswers';
 import {
   DIET, FIRST_OPTIONAL_QUESTION_NUMBER, MANDATORY_QUESTION_PROMPTS, MANDATORY_QUESTION_TITLES, RELATIONSHIP,
 } from '@/constants/mandatoryQuestions';
@@ -21,6 +23,23 @@ type Phase = 'span' | 'me' | 'importance';
 type Draft = { index: number; edits: Record<string, EditorEdit>; focus: string };
 type DraftStore = { key: string; session: boolean };
 const emptyDraft = (): Draft => ({ index: 0, edits: {}, focus: '' });
+
+function answerCaption(question: EditorQuestion, value: number) {
+  const text = questionLabels(question).find(label => Number(label.value) === value)?.answer_text?.trim();
+  if (!text) return String(value);
+  const lower = text.toLowerCase();
+  return lower.charAt(0).toUpperCase() + lower.slice(1);
+}
+
+function answerSummary(questions: EditorQuestion[]) {
+  const chosen = questions.filter(question => question.me !== null);
+  const parts = chosen.map(question => (
+    questions.length > 1 ? `${question.name}: ${answerCaption(question, question.me as number)}` : answerCaption(question, question.me as number)
+  ));
+  if (!parts.length) return 'Saved';
+  if (parts.length <= 2) return parts.join(' · ');
+  return `${parts.slice(0, 2).join(' · ')} +${parts.length - 2}`;
+}
 
 const DIET_CHIP_ORDER = ['Vegan', 'Vegetarian', 'Pescatarian', 'Mediterranean', 'Omnivore', 'Carnivore'];
 
@@ -83,6 +102,7 @@ export default function LiveQuestionEditor({ number, onboarding = false, preview
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const savedRef = useRef(false);
 
   useEffect(() => {
     let live = true;
@@ -157,7 +177,7 @@ export default function LiveQuestionEditor({ number, onboarding = false, preview
     }
     change({ ...draft, focus: phase === 'span' ? draft.focus : '', edits });
   };
-  const next = async () => {
+  const next = () => {
     setError('');
     if (phase !== 'importance') {
       if (chips && !eligible.some(q => q[phase] !== null)) {
@@ -171,25 +191,47 @@ export default function LiveQuestionEditor({ number, onboarding = false, preview
       change({ index: draft.index + 1, focus: '', edits });
       return;
     }
-    setSaving(true);
-    try {
-      const edits = Object.fromEntries(Object.entries(draft.edits).filter(([id]) => rows.some(q => q.id === id)));
-      for (const q of items) {
-        if (q.me !== null && rows.find(old => old.id === q.id)?.me === null)
-          edits[q.id] = { importance: ref.importance, ...edits[q.id] };
-      }
-      if (preview) {
+    if (savedRef.current) return;
+    savedRef.current = true;
+    const edits = Object.fromEntries(Object.entries(draft.edits).filter(([id]) => rows.some(q => q.id === id)));
+    for (const q of items) {
+      if (q.me !== null && rows.find(old => old.id === q.id)?.me === null)
+        edits[q.id] = { importance: ref.importance, ...edits[q.id] };
+    }
+    const toast = {
+      title: `${number}. ${MANDATORY_QUESTION_TITLES[number] || title}`,
+      prompt: MANDATORY_QUESTION_PROMPTS[number] || rows[0]?.text || '',
+      answer: answerSummary(items),
+    };
+    if (preview) {
+      try {
         savePlaygroundAnswer(number, rows, edits);
         if (storage) sessionStorage.removeItem(storage.key);
+        showAnswerToast(toast);
         onSaved();
-        return;
+      } catch (err) {
+        savedRef.current = false;
+        setError(err instanceof Error ? err.message : 'Could not save your answer.');
       }
-      await apiService.saveQuestion(number, edits);
-      if (storage) localStorage.removeItem(storage.key);
-      await mutate(key => typeof key === 'string' && (key.includes('/answers/') || key.includes('/questions/') || key.endsWith('/' + localStorage.getItem('user_id') + '/')), undefined, { revalidate: true });
-      onSaved();
-    } catch (err) { setError(err instanceof Error ? err.message : 'Could not save your answer.'); }
-    finally { setSaving(false); }
+      return;
+    }
+    markQuestionAnswered(number);
+    showAnswerToast(toast);
+    onSaved();
+    const draftStore = storage;
+    void apiService.saveQuestion(number, edits).then(() => {
+      if (draftStore) localStorage.removeItem(draftStore.key);
+      window.dispatchEvent(new CustomEvent('question-saved', { detail: { number } }));
+      return mutate(key => typeof key === 'string' && (key.includes('/answers/') || key.includes('/questions/') || key.endsWith('/' + localStorage.getItem('user_id') + '/')), undefined, { revalidate: true });
+    }).catch(err => {
+      unmarkQuestionAnswered(number);
+      showAnswerToast({
+        ...toast,
+        error: true,
+        prompt: 'Could not save this answer.',
+        answer: err instanceof Error ? err.message : 'Please try again.',
+      });
+    });
   };
   const stepName = MANDATORY_QUESTION_TITLES[number] || title;
   const canonical = MANDATORY_QUESTION_PROMPTS[number] || '';
@@ -240,7 +282,7 @@ export default function LiveQuestionEditor({ number, onboarding = false, preview
             : <AnswerSliderRow hideRowLabel label={selected.text} labels={questionLabels(selected)} value={selected.me ?? selected.stops[Math.floor(selected.stops.length / 2)]} onChange={me => update(selected.id, { me })} />}
         </div>}
         {phase === 'importance' && ref && <>
-          <ImportanceBlock value={ref.importance} onChange={importance => patchSelected({ importance })} />
+          <ImportanceBlock showHeading={false} value={ref.importance} onChange={importance => patchSelected({ importance })} />
           <NoteField value={ref.note} onChange={note => patchSelected({ note })} />
           {!onboarding && <div className="flex justify-center gap-4 text-sm">
             {number >= FIRST_OPTIONAL_QUESTION_NUMBER && <label><input type="checkbox" checked={ref.required} onChange={e => patchSelected({ required: e.target.checked })} /> Required for me</label>}

@@ -268,13 +268,16 @@ export function NoteField({ value, onChange }: { value: string; onChange: (value
 export function ImportanceBlock({
   value,
   onChange,
+  showHeading = true,
 }: {
   value: number;
   onChange: (value: number) => void;
+  /** The onboarding question line already says how important this is. */
+  showHeading?: boolean;
 }) {
   return (
     <div>
-      <h3 className="text-center text-lg font-bold">Importance</h3>
+      {showHeading && <h3 className="text-center text-lg font-bold">Importance</h3>}
       <AnswerSliderRow
         label="IMPORTANCE"
         labels={IMPORTANCE_LABELS}
