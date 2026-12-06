@@ -5,6 +5,7 @@ import { useRouter, usePathname } from 'next/navigation';
 import { preload } from 'swr';
 import { getApiUrl, API_ENDPOINTS } from '@/config/api';
 import NotificationBell from './NotificationBell';
+import { LOG_OUT_ERROR, logOut } from '@/utils/logOut';
 import ChatBell from './ChatBell';
 import { useDismissOnOutside } from '@/hooks/useDismissOnOutside';
 
@@ -152,13 +153,14 @@ export default function HamburgerMenu({ className = '', desktopBells = false }: 
           </button>
 
           <button
-            onClick={() => {
-              // Clear filter state on logout. Results filters are kept per user and persist.
-              if (typeof window !== 'undefined') {
-                sessionStorage.removeItem('questions_page_filters');
-                sessionStorage.removeItem('questions_current_page');
+            onClick={async () => {
+              // Results filters are kept per user on the server and persist.
+              try {
+                await logOut();
+                handleNavigation('/auth/login');
+              } catch {
+                alert(LOG_OUT_ERROR);
               }
-              handleNavigation('/auth/login');
             }}
             className="block w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100"
           >

@@ -4,6 +4,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { LOG_OUT_ERROR, logOut } from '@/utils/logOut';
 
 const sidebarItems = [
   { name: 'Overview', href: '/dashboard', icon: 'fas fa-chart-bar' },
@@ -47,31 +48,13 @@ export default function DashboardLayout({
     setSidebarOpen(false);
   }, [pathname]);
 
-  const handleLogout = () => {
-    // Clear ALL user-related data on logout
-    localStorage.removeItem('user_id');
-    localStorage.removeItem('is_admin');
-    localStorage.removeItem('user_email');
-    localStorage.removeItem('is_impostor');
-    localStorage.removeItem('impostor_admin_user_id');
-    localStorage.removeItem('impostor_target_name');
-
-    // Clear user-specific celebrated matches (but keep them if user logs back in with same ID)
-    // Actually, we want to KEEP celebrated matches so they don't see the popup again
-    // So we're NOT clearing celebrated_matches_${currentUserId}
-    
-    // Clear all profile caches and filter state from sessionStorage
-    Object.keys(sessionStorage).forEach(key => {
-      if (key.startsWith('profile_')) {
-        sessionStorage.removeItem(key);
-        sessionStorage.removeItem(`${key}_timestamp`);
-      }
-    });
-    // Clear filter state
-    sessionStorage.removeItem('questions_page_filters');
-    sessionStorage.removeItem('questions_current_page');
-    // Redirect to login page
-    router.push('/auth/login');
+  const handleLogout = async () => {
+    try {
+      await logOut();
+      router.push('/auth/login');
+    } catch {
+      alert(LOG_OUT_ERROR);
+    }
   };
 
   if (!accessChecked) {

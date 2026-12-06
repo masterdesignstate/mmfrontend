@@ -10,6 +10,7 @@ import { MAX_BIO_CHARS, MAX_TAGLINE_CHARS } from '@/services/api';
 import { isOverLimit, overLimitMessage } from '@/utils/textLimits';
 import posthog from 'posthog-js';
 import InfoTip from '@/components/InfoTip';
+import { LOG_OUT_ERROR, logOut } from '@/utils/logOut';
 
 export default function PersonalDetailsPage() {
   const [formData, setFormData] = useState({
@@ -324,10 +325,15 @@ export default function PersonalDetailsPage() {
         
         {/* Log out button */}
         <button
-          onClick={() => {
-            localStorage.clear();
-            sessionStorage.clear();
-            router.push('/auth/login');
+          onClick={async () => {
+            try {
+              await logOut();
+              localStorage.clear();
+              sessionStorage.clear();
+              router.push('/auth/login');
+            } catch {
+              alert(LOG_OUT_ERROR);
+            }
           }}
           className="text-sm text-gray-600 hover:text-gray-900 font-medium transition-colors cursor-pointer"
         >

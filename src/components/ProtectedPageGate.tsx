@@ -4,6 +4,7 @@ import React from 'react';
 import { useRouter } from 'next/navigation';
 import Image from 'next/image';
 import { useUserGateStatus } from '@/hooks/useUserGateStatus';
+import { LOG_OUT_ERROR, logOut } from '@/utils/logOut';
 
 interface ProtectedPageGateProps {
   children: React.ReactNode;
@@ -82,13 +83,13 @@ export default function ProtectedPageGate({ children, checkOnboarding = true }: 
 
             {/* Logout Button */}
             <button
-              onClick={() => {
-                localStorage.removeItem('user_id');
-                localStorage.removeItem('is_admin');
-                localStorage.removeItem('user_email');
-                localStorage.removeItem('mandatory_questions_complete');
-                if (userId) localStorage.removeItem(`mandatory_questions_complete_${userId}`);
-                router.push('/auth/login');
+              onClick={async () => {
+                try {
+                  await logOut();
+                  router.push('/auth/login');
+                } catch {
+                  alert(LOG_OUT_ERROR);
+                }
               }}
               className="w-full py-3 bg-gray-900 text-white font-semibold rounded-xl hover:bg-gray-800 transition-colors cursor-pointer"
             >

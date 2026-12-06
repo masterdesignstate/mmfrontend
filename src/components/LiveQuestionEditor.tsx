@@ -6,6 +6,7 @@ import { mutate } from 'swr';
 import { apiService, type EditorEdit, type EditorQuestion } from '@/services/api';
 import { showAnswerToast } from '@/components/AnswerToast';
 import { markQuestionAnswered, unmarkQuestionAnswered } from '@/utils/optimisticAnswers';
+import { LOG_OUT_ERROR, logOut } from '@/utils/logOut';
 import {
   DIET, FIRST_OPTIONAL_QUESTION_NUMBER, MANDATORY_QUESTION_PROMPTS, MANDATORY_QUESTION_TITLES, RELATIONSHIP,
 } from '@/constants/mandatoryQuestions';
@@ -53,9 +54,9 @@ export function OnboardingLogout({ resume }: { resume?: number }) {
       try {
         const user = localStorage.getItem('user_id');
         if (user && resume) localStorage.setItem('live_onboarding_resume_' + user, String(resume));
-        await apiService.logOut();
+        await logOut();
         router.replace('/auth/login');
-      } catch { setError('Could not log out. Try again.'); }
+      } catch { setError(LOG_OUT_ERROR); }
     }}>Log out</button>{error && <p role="alert">{error}</p>}</div>;
 }
 
