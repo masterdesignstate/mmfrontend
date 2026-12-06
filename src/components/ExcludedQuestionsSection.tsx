@@ -79,11 +79,23 @@ export default function ExcludedQuestionsSection({ rows, loaded, error, drafts, 
     (q.number === RELATIONSHIP ? q.me !== null : !q.skipMatch) &&
     [q.name, q.group, q.text].join(' ').toLowerCase().includes(search.trim().toLowerCase()));
   const close = () => setOpenId(null);
+  // A chip that was already saved is the person's own answer: removing it saves open to all
+  // (null). A chip added in this visit isn't saved yet, so removing it just drops the draft
+  // and leaves their answer as it was — otherwise a single value like Exercise 4 would be
+  // replaced by open to all.
+  const removeChips = (questions: EditorQuestion[]) => {
+    const next = { ...drafts };
+    for (const q of questions) {
+      if (q.active) next[q.id] = null;
+      else delete next[q.id];
+    }
+    onChange(next);
+  };
   return <section className="mb-8 min-w-0 rounded-2xl bg-gradient-to-br from-purple-50 to-white p-5 shadow-sm ring-1 ring-purple-200">
     <div className="flex items-center justify-between">
       <h4 className="font-semibold text-purple-900">My ideal match</h4>
       {active.length > 0 && <button className="cursor-pointer text-sm font-semibold text-purple-800"
-        onClick={() => { onChange(Object.fromEntries(active.map(q => [q.id, null]))); setAdding(false); close(); }}>Clear</button>}
+        onClick={() => { removeChips(active); setAdding(false); close(); }}>Clear</button>}
     </div>
     <p className="mb-4 mt-0.5 text-sm text-gray-600">Choose a question and set the answers you’re looking for.</p>
     {error ? <p role="alert">{error}</p> : loaded && <>
@@ -92,7 +104,7 @@ export default function ExcludedQuestionsSection({ rows, loaded, error, drafts, 
           span={drafts[q.id] || q.span || fullRange(q)}
           onOpen={() => { setOpenId(q.id); setAdding(false); }} onClose={close}
           onChange={span => onChange({ ...drafts, [q.id]: span })}
-          onRemove={() => { onChange({ ...drafts, [q.id]: null }); close(); }} />)}
+          onRemove={() => { removeChips([q]); close(); }} />)}
       </div>}
       <button type="button" className="cursor-pointer rounded-full border border-purple-200 px-4 py-2 text-sm font-semibold text-purple-900"
         onClick={() => { setAdding(!adding); setSearch(''); close(); }}>{adding ? 'Close picker' : 'Add question'}</button>
