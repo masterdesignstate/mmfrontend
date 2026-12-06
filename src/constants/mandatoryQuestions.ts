@@ -34,7 +34,7 @@ export const IDEOLOGY = 15;
 export const WANT_KIDS = 16;
 export const HAVE_KIDS = 17;
 
-export const LAST_MANDATORY_QUESTION_NUMBER = IDEOLOGY;
+export const LAST_MANDATORY_QUESTION_NUMBER = HAVE_KIDS;
 export const FIRST_OPTIONAL_QUESTION_NUMBER = LAST_MANDATORY_QUESTION_NUMBER + 1;
 
 export const isMandatoryQuestionNumber = (questionNumber?: number | null): boolean => {
