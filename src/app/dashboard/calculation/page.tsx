@@ -11,7 +11,8 @@ interface DirectionalResult {
   questionNumber: number;
   questionId: string;
   question: string;
-  preferenceValue: number;
+  preferenceMin: number;
+  preferenceMax: number;
   preferenceOpen: boolean;
   importance: number;
   importanceFactor: number;
@@ -281,6 +282,17 @@ export default function CalculationPage() {
     return Number.isFinite(numeric) && numeric > 0 ? numeric : 1;
   };
 
+  // The Them range the backend scores with; older answers without one are a single value.
+  const themRange = (answer: UserAnswer): [number, number] => [
+    answer.looking_for_min ?? answer.looking_for_answer,
+    answer.looking_for_max ?? answer.looking_for_answer,
+  ];
+
+  // Mirrors backend answer_scale.range_delta: 0 inside the range, else the distance to its nearest end.
+  const rangeDelta = ([min, max]: [number, number], me: number) => (
+    me >= min && me <= max ? 0 : me > max ? me - max : min - me
+  );
+
   // Mirrors backend compatibility_service.calculate_question_score to keep math consistent in the UI
   const computeQuestionScores = (p1Answer: UserAnswer, p2Answer: UserAnswer) => {
     const adjust = controls.adjust;
@@ -316,7 +328,7 @@ export default function CalculationPage() {
       maxA = adjust;
       statusA = 'open';
     } else {
-      deltaA = Math.abs(p1Answer.looking_for_answer - p2Answer.me_answer);
+      deltaA = rangeDelta(themRange(p1Answer), p2Answer.me_answer);
       const adjA = adjust - deltaA;
       scoreA = Math.max(0, adjA * p1ImportanceFactor);
       maxA = adjust * p1ImportanceFactor;
@@ -338,7 +350,7 @@ export default function CalculationPage() {
       maxB = adjust;
       statusB = 'open';
     } else {
-      deltaB = Math.abs(p2Answer.looking_for_answer - p1Answer.me_answer);
+      deltaB = rangeDelta(themRange(p2Answer), p1Answer.me_answer);
       const adjB = adjust - deltaB;
       scoreB = Math.max(0, adjB * p2ImportanceFactor);
       maxB = adjust * p2ImportanceFactor;
@@ -455,7 +467,8 @@ export default function CalculationPage() {
           questionNumber,
           questionId: question.id,
           question: question.text,
-          preferenceValue: p1Answer.looking_for_answer,
+          preferenceMin: themRange(p1Answer)[0],
+          preferenceMax: themRange(p1Answer)[1],
           preferenceOpen: p1PreferenceOpen,
           importance: directionA.importanceLevel,
           importanceFactor: directionA.importanceFactor,
@@ -471,7 +484,8 @@ export default function CalculationPage() {
           questionNumber,
           questionId: question.id,
           question: question.text,
-          preferenceValue: p2Answer.looking_for_answer,
+          preferenceMin: themRange(p2Answer)[0],
+          preferenceMax: themRange(p2Answer)[1],
           preferenceOpen: p2PreferenceOpen,
           importance: directionB.importanceLevel,
           importanceFactor: directionB.importanceFactor,
@@ -659,7 +673,7 @@ export default function CalculationPage() {
     results: DirectionalResult[],
     perspectiveName: string,
     perspectiveUserId: string,
-    answerLabels: { preference: string; counterpart: string; importance: string },
+    answerLabels: { preferenceMin: string; preferenceMax: string; counterpart: string; importance: string },
     totalScore: number,
     totalMax: number,
     requiredIds: Set<string>,
@@ -693,6 +707,7 @@ export default function CalculationPage() {
             <col style={{ width: '420px' }} />
             <col style={{ width: '74px' }} />
             <col style={{ width: '74px' }} />
+            <col style={{ width: '74px' }} />
             <col style={{ width: '64px' }} />
             <col style={{ width: '64px' }} />
             <col style={{ width: '72px' }} />
@@ -717,7 +732,10 @@ export default function CalculationPage() {
                 Question
               </th>
               <th className="px-2 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider border-l border-gray-200">
-                {answerLabels.preference}
+                {answerLabels.preferenceMin}
+              </th>
+              <th className="px-2 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">
+                {answerLabels.preferenceMax}
               </th>
               <th className="px-2 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">
                 {answerLabels.counterpart}
@@ -766,7 +784,10 @@ export default function CalculationPage() {
                     {result.question}
                   </td>
                   <td className="px-2 py-4 whitespace-nowrap text-center text-sm text-gray-900 border-l border-gray-200">
-                    {displayAnswerValue(result.preferenceValue)}
+                    {displayAnswerValue(result.preferenceMin)}
+                  </td>
+                  <td className="px-2 py-4 whitespace-nowrap text-center text-sm text-gray-900">
+                    {displayAnswerValue(result.preferenceMax)}
                   </td>
                   <td className="px-2 py-4 whitespace-nowrap text-center text-sm text-gray-900">
                     {displayAnswerValue(result.counterpartValue)}
@@ -798,6 +819,7 @@ export default function CalculationPage() {
               <td className="px-3 py-4 text-center text-sm text-gray-900"></td>
               {!showRequired && <td className="px-3 py-4 text-center text-sm text-gray-900"></td>}
               <td className="px-3 py-4 text-center text-sm text-gray-900">Summary</td>
+              <td className="px-3 py-4 text-center text-sm text-gray-900"></td>
               <td className="px-3 py-4 text-center text-sm text-gray-900"></td>
               <td className="px-3 py-4 text-center text-sm text-gray-900"></td>
               <td className="px-3 py-4 text-center text-sm text-gray-900"></td>
@@ -1231,13 +1253,13 @@ export default function CalculationPage() {
           <>
             {renderResultTable(
               displayResults1, p1Name, person1,
-              { preference: 'Them (1)', counterpart: 'Me (2)', importance: 'IMP(1)' },
+              { preferenceMin: 'Them (1 min)', preferenceMax: 'Them (1 max)', counterpart: 'Me (2)', importance: 'IMP(1)' },
               dScore1, dMax1,
               p1RequiredIds
             )}
             {renderResultTable(
               displayResults2, p2Name, person2,
-              { preference: 'Them (2)', counterpart: 'Me (1)', importance: 'IMP(2)' },
+              { preferenceMin: 'Them (2 min)', preferenceMax: 'Them (2 max)', counterpart: 'Me (1)', importance: 'IMP(2)' },
               dScore2, dMax2,
               p2RequiredIds
             )}

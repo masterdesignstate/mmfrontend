@@ -315,6 +315,9 @@ export interface UserAnswer {
   looking_for_importance: number;
   looking_for_share?: boolean;
   excluded_answer_values?: number[];
+  /** The Them range scoring uses (backend answer_scale.them_range). */
+  looking_for_min?: number;
+  looking_for_max?: number;
   // Legacy: is_required_for_me is no longer on UserAnswer; use UserRequiredQuestion / getRequiredQuestionIds
   me_multiplier?: number;
   looking_for_multiplier?: number;
