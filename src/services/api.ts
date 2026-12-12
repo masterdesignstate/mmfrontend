@@ -770,9 +770,14 @@ class ApiService {
     await this.request(`/question-editor/${number}/`, 'PUT', { edits }, true);
   }
 
-  async setResultsFilters(userId: string, filters: ResultsFilters, exclusions: Record<string, number[]> = {}, matchRanges: MatchRanges = {}): Promise<void> {
+  /** idealMatchQuestions: the questions shown in "My ideal match"; omit to leave them as they are. */
+  async setResultsFilters(
+    userId: string, filters: ResultsFilters, exclusions: Record<string, number[]> = {}, matchRanges: MatchRanges = {},
+    idealMatchQuestions?: string[],
+  ): Promise<void> {
     await this.request('/users/results_filters/', 'PUT', {
       user_id: userId, filters: { ...filters }, answer_exclusions: exclusions, match_ranges: matchRanges,
+      ...(idealMatchQuestions ? { ideal_match_questions: idealMatchQuestions } : {}),
     }, true);
   }
 
@@ -1563,6 +1568,8 @@ export interface EditorQuestion {
   active: boolean;
   /** The saved answer leaves someone out. Missing until the backend that sends it is deployed. */
   narrows?: boolean;
+  /** Shown in the Results "My ideal match" section. Missing until the backend sends it. */
+  onPanel?: boolean;
   importance: number;
   note: string;
   required: boolean;

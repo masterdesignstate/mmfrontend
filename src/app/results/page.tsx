@@ -421,6 +421,8 @@ function ResultsPageContent() {
   const [showFilterModal, setShowFilterModal] = useState(false);
   // Exclusion edits made in the filter panel, keyed by answer id; saved on Apply.
   const [exclusionDrafts, setExclusionDrafts] = useState<MatchRanges>({});
+  // Questions shown in "My ideal match" while the panel is open; null until changed this visit.
+  const [idealPanel, setIdealPanel] = useState<string[] | null>(null);
   const [exclusionRows, setExclusionRows] = useState<EditorQuestion[]>([]);
   const [exclusionsLoaded, setExclusionsLoaded] = useState(false);
   const [exclusionError, setExclusionError] = useState('');
@@ -838,6 +840,7 @@ function ResultsPageContent() {
         tags: normalizeExclusiveRequiredTags(filters.tags ?? [])
       });
       setExclusionDrafts({});
+      setIdealPanel(null);
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [showFilterModal]);
@@ -1658,9 +1661,10 @@ function ResultsPageContent() {
       setIsApplyingFilters(true);
       setApplyFiltersError('');
       if (!userId) throw new Error('Log in again to apply your filters.');
-      await apiService.setResultsFilters(userId, filtersToApply, {}, exclusionDrafts);
+      await apiService.setResultsFilters(userId, filtersToApply, {}, exclusionDrafts, idealPanel ?? undefined);
       setFilters(filtersToApply);
       setExclusionDrafts({});
+      setIdealPanel(null);
 
       // NOTE: setAppliedTags is intentionally NOT called here.
       // It's updated inside fetchCompatibleUsers when new profiles arrive,
@@ -2569,6 +2573,8 @@ function ResultsPageContent() {
                     error={exclusionError}
                     drafts={exclusionDrafts}
                     onChange={setExclusionDrafts}
+                    panel={idealPanel}
+                    onPanelChange={setIdealPanel}
                   />
                 )}
                 {/* Saved Filter States */}
