@@ -1561,6 +1561,8 @@ export interface EditorQuestion {
   me: number | null;
   span: MatchSpan | null;
   active: boolean;
+  /** The saved answer leaves someone out. Missing until the backend that sends it is deployed. */
+  narrows?: boolean;
   importance: number;
   note: string;
   required: boolean;

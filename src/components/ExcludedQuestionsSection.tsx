@@ -5,11 +5,15 @@ import { RELATIONSHIP } from '@/constants/mandatoryQuestions';
 import type { EditorQuestion, MatchRanges, MatchSpan } from '@/services/api';
 import MatchRangeSlider, { fullRange } from './MatchRangeSlider';
 
-/** A pill per question; the slider only shows in the popover of the pill that is open. */
+/**
+ * A pill per question; the slider only shows in the popover of the pill that is open.
+ * Remove is only offered for a chip added in this visit (onRemove set). A saved chip is the
+ * person's own answer, so there is nothing to remove: dragging to the full range opens it up.
+ */
 function QuestionChip({ question, span, open, onOpen, onClose, onChange, onRemove }: {
   question: EditorQuestion; span: MatchSpan; open: boolean;
   onOpen: () => void; onClose: () => void;
-  onChange: (span: MatchSpan) => void; onRemove: () => void;
+  onChange: (span: MatchSpan) => void; onRemove?: () => void;
 }) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const chipRef = useRef<HTMLButtonElement>(null);
@@ -56,9 +60,9 @@ function QuestionChip({ question, span, open, onOpen, onClose, onChange, onRemov
     {open && <div ref={popoverRef} id={popoverId} role="dialog" aria-label={question.text}
       className="absolute inset-x-0 top-full z-30 mt-2 rounded-2xl bg-white p-4 shadow-xl ring-1 ring-purple-200">
       <MatchRangeSlider question={question} span={span} onChange={onChange} />
-      <div className="mt-3 flex items-center justify-between">
-        <button type="button" onClick={onRemove}
-          className="cursor-pointer text-sm font-semibold text-gray-500 hover:text-gray-800">Remove</button>
+      <div className={`mt-3 flex items-center ${onRemove ? 'justify-between' : 'justify-end'}`}>
+        {onRemove && <button type="button" onClick={onRemove}
+          className="cursor-pointer text-sm font-semibold text-gray-500 hover:text-gray-800">Remove</button>}
         <button type="button" onClick={() => { onClose(); chipRef.current?.focus(); }}
           className="cursor-pointer rounded-full bg-gradient-to-br from-purple-600 to-purple-900 px-4 py-1.5 text-sm font-semibold text-white">Done</button>
       </div>
@@ -73,29 +77,29 @@ export default function ExcludedQuestionsSection({ rows, loaded, error, drafts, 
   const [adding, setAdding] = useState(false);
   const [search, setSearch] = useState('');
   const [openId, setOpenId] = useState<string | null>(null);
-  const active = rows.filter(q => q.id in drafts ? drafts[q.id] !== null : q.active);
+  // A saved chip shows while its answer leaves someone out; one dragged to the full range and
+  // applied stops showing. `narrows` falls back to `active` until the backend sends it.
+  const saved = (q: EditorQuestion) => q.narrows ?? q.active;
+  const active = rows.filter(q => q.id in drafts || saved(q));
   const activeIds = new Set(active.map(q => q.id));
   const candidates = rows.filter(q => !activeIds.has(q.id) &&
     (q.number === RELATIONSHIP ? q.me !== null : !q.skipMatch) &&
     [q.name, q.group, q.text].join(' ').toLowerCase().includes(search.trim().toLowerCase()));
   const close = () => setOpenId(null);
-  // A chip that was already saved is the person's own answer: removing it saves open to all
-  // (null). A chip added in this visit isn't saved yet, so removing it just drops the draft
-  // and leaves their answer as it was — otherwise a single value like Exercise 4 would be
-  // replaced by open to all.
-  const removeChips = (questions: EditorQuestion[]) => {
+  // The chips are the person's saved answers, not a filter on top of them, so this section
+  // never clears anything: a saved chip always shows (its range is what narrows Results), and
+  // removing a chip added in this visit, or undoing the visit, only drops unsaved drafts.
+  const discardDraft = (id: string) => {
     const next = { ...drafts };
-    for (const q of questions) {
-      if (q.active) next[q.id] = null;
-      else delete next[q.id];
-    }
+    delete next[id];
     onChange(next);
   };
+  const changed = Object.keys(drafts).length > 0;
   return <section className="mb-8 min-w-0 rounded-2xl bg-gradient-to-br from-purple-50 to-white p-5 shadow-sm ring-1 ring-purple-200">
     <div className="flex items-center justify-between">
       <h4 className="font-semibold text-purple-900">My ideal match</h4>
-      {active.length > 0 && <button className="cursor-pointer text-sm font-semibold text-purple-800"
-        onClick={() => { removeChips(active); setAdding(false); close(); }}>Clear</button>}
+      {changed && <button type="button" className="cursor-pointer text-sm font-semibold text-purple-800"
+        onClick={() => { onChange({}); setAdding(false); close(); }}>Undo changes</button>}
     </div>
     <p className="mb-4 mt-0.5 text-sm text-gray-600">Choose a question and set the answers you’re looking for.</p>
     {error ? <p role="alert">{error}</p> : loaded && <>
@@ -104,7 +108,7 @@ export default function ExcludedQuestionsSection({ rows, loaded, error, drafts, 
           span={drafts[q.id] || q.span || fullRange(q)}
           onOpen={() => { setOpenId(q.id); setAdding(false); }} onClose={close}
           onChange={span => onChange({ ...drafts, [q.id]: span })}
-          onRemove={() => { removeChips([q]); close(); }} />)}
+          onRemove={saved(q) ? undefined : () => { discardDraft(q.id); close(); }} />)}
       </div>}
       <button type="button" className="cursor-pointer rounded-full border border-purple-200 px-4 py-2 text-sm font-semibold text-purple-900"
         onClick={() => { setAdding(!adding); setSearch(''); close(); }}>{adding ? 'Close picker' : 'Add question'}</button>
