@@ -58,6 +58,13 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const router = useRouter();
 
+  // Sent here by apiService when the server session expired while the page still had a user id.
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('expired') === '1') {
+      setError('Your session expired. Please log in again.');
+    }
+  }, []);
+
   // Clear all stored data when landing on login page (but preserve celebrated matches)
   useEffect(() => {
     // Save keys to preserve before clearing

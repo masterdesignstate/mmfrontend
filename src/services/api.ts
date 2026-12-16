@@ -526,6 +526,34 @@ function endpointTargetsStoredUser(endpoint: string): boolean {
 }
 
 
+/**
+ * True when the server says this browser has no signed-in session. The site keeps the user id
+ * in localStorage much longer than the server session lasts (two weeks), so pages kept
+ * loading off the id while anything that needs the session failed with a vague error.
+ * Banned or disabled accounts get a 403 with a different (or no) message, so they don't match.
+ */
+async function isSignedOutResponse(response: Response): Promise<boolean> {
+  if (response.status !== 401 && response.status !== 403) return false;
+  try {
+    const payload = await response.clone().json() as { detail?: unknown; error?: unknown };
+    return payload?.detail === 'Authentication credentials were not provided.'
+      || payload?.error === 'Authentication required';
+  } catch {
+    return false;
+  }
+}
+
+let redirectingToLogin = false;
+
+/** Forget the stale sign-in and send the person to log in again, once. */
+function sendToLoginAfterExpiry(): void {
+  if (typeof window === 'undefined' || redirectingToLogin) return;
+  if (window.location.pathname.startsWith('/auth/login')) return;
+  redirectingToLogin = true;
+  clearStoredIdentity();
+  window.location.assign('/auth/login?expired=1');
+}
+
 class ApiService {
   private async request(
     endpoint: string, method: string, data?: Record<string, unknown>, memberSession = false,
@@ -559,6 +587,10 @@ class ApiService {
       // the same way, so drop the identity rather than let the user keep acting on it.
       if (response.status === 404 && endpointTargetsStoredUser(endpoint)) {
         clearStoredIdentity();
+      }
+      // Session-only requests (everything but sign-in itself) mean the session has expired.
+      if (memberSession && !endpoint.startsWith('/auth/') && await isSignedOutResponse(response)) {
+        sendToLoginAfterExpiry();
       }
       const error = new Error(await getApiErrorMessage(response));
       (error as Error & { status?: number }).status = response.status;
