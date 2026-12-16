@@ -2225,6 +2225,7 @@ export default function UserProfilePage() {
         if (questionsForNumber.length > 0) {
           setSelectedQuestionNumber(questionNumber);
           setSelectedQuestionData(questionsForNumber);
+          openOwnMandatoryInEditor(questionNumber);
         }
       }
     } catch (error) {
@@ -2235,8 +2236,22 @@ export default function UserProfilePage() {
         questionsForNumber.sort((a: any, b: any) => (a.group_number || 0) - (b.group_number || 0));
         setSelectedQuestionNumber(questionNumber);
         setSelectedQuestionData(questionsForNumber);
+        openOwnMandatoryInEditor(questionNumber);
       }
     }
+  };
+
+  /**
+   * On your own profile a mandatory question opens straight in the onboarding editor (the
+   * new design) instead of the old answer view; Back returns to the list. On someone else's
+   * profile the old view stays, since it shows their answer, and Answer/Edit opens the editor.
+   */
+  const openOwnMandatoryInEditor = (questionNumber: number) => {
+    if (!isViewingOwnProfile || !isMandatoryQuestionNumber(questionNumber)) return;
+    rememberQuestionsScroll();
+    answerFormOriginRef.current = 'pending';
+    setShowEditSaveMenu(false);
+    setIsAnsweringPending(true);
   };
 
   // Handle back to questions list
