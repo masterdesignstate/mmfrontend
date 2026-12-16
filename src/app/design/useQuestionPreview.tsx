@@ -55,18 +55,7 @@ function readPreview(account: string): PreviewProgress {
   }
 }
 
-export function takeQuestionPreviewResume(account: string): PreviewRoute | undefined {
-  const saved = readPreview(account);
-  if (saved.resume !== MANDATORY_CARDS && saved.resume !== ETHNICITY_STEPS) return;
-  try {
-    localStorage.setItem(storageKey(account), JSON.stringify({ ...saved, resume: undefined }));
-  } catch {
-    return;
-  }
-  return saved.resume;
-}
-
-export function useQuestionPreview(route: PreviewRoute) {
+export function useQuestionPreview() {
   const router = useRouter();
   const [account, setAccount] = useState<string | null>(null);
   const [progress, setProgress] = useState(initialProgress);
@@ -93,13 +82,14 @@ export function useQuestionPreview(route: PreviewRoute) {
   };
 
   const logout = async () => {
-    if (!account || loggingOut || !save({ ...progress, resume: route })) return;
+    // Logging out here used to save this mockup as the place to resume, and the login page
+    // then sent real logins back into it. Logins now always go to the real next step.
+    if (!account || loggingOut) return;
     setLoggingOut(true);
     try {
       await apiService.logOut();
       router.replace('/auth/login');
     } catch {
-      save({ ...progress, resume: undefined });
       setError('Could not log out. Please try again.');
       setLoggingOut(false);
     }

@@ -2,11 +2,11 @@
 
 import { useRouter } from 'next/navigation';
 import MandatoryQuestionsSample from '../MandatoryQuestionsSample';
-import { ETHNICITY_STEPS, MANDATORY_CARDS, useQuestionPreview } from '../useQuestionPreview';
+import { ETHNICITY_STEPS, useQuestionPreview } from '../useQuestionPreview';
 
 export default function MandatoryCardsPage() {
   const router = useRouter();
-  const preview = useQuestionPreview(MANDATORY_CARDS);
+  const preview = useQuestionPreview();
   return (
     <MandatoryQuestionsSample variant="cards" cards={{
       ready: preview.ready,

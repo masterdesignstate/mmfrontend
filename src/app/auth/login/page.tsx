@@ -5,7 +5,7 @@ import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { getApiUrl, API_ENDPOINTS } from '@/config/api';
 import posthog from 'posthog-js';
-import { PREVIEW_STORAGE_PREFIX, takeQuestionPreviewResume } from '@/app/design/useQuestionPreview';
+import { PREVIEW_STORAGE_PREFIX } from '@/app/design/useQuestionPreview';
 
 type OnboardingStatusResponse = {
   step?: string;
@@ -133,7 +133,7 @@ export default function LoginPage() {
         if (isAdminLogin) {
           console.log('🛡️ Admin login detected, redirecting directly to dashboard');
           localStorage.setItem('is_admin', 'true');
-          router.replace((userId && takeQuestionPreviewResume(userId)) || '/dashboard');
+          router.replace('/dashboard');
           return;
         }
 
@@ -142,12 +142,6 @@ export default function LoginPage() {
         if (data?.email_verification_required && !data?.email_verified) {
           const params = new URLSearchParams({ email: normalizedEmail });
           router.push(`/auth/check-email?${params.toString()}`);
-          return;
-        }
-
-        const preview = userId && takeQuestionPreviewResume(userId);
-        if (preview) {
-          router.replace(preview);
           return;
         }
 
