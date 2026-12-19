@@ -12,6 +12,7 @@ interface ProfileData {
   createdAt: string | null;
   name: string;
   username: string;
+  email: string;
   age: number | null;
   live: string;
   answers: number;
@@ -86,6 +87,7 @@ export default function ProfilesPage() {
           createdAt: user.date_joined || null,
           name: `${user.first_name || ''} ${user.last_name || ''}`.trim() || user.username,
           username: user.username,
+          email: user.email || '',
           age: user.age ?? null,
           live: user.live || '',
           answers: user.questions_answered_count || 0,
@@ -234,10 +236,10 @@ export default function ProfilesPage() {
 
   // Filter profiles
   const filteredProfiles = profiles.filter(profile => {
-    const matchesSearch = searchTerm === '' ||
-      profile.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      profile.username.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      profile.live.toLowerCase().includes(searchTerm.toLowerCase());
+    const term = searchTerm.trim().toLowerCase();
+    const matchesSearch = term === '' ||
+      [profile.name, profile.username, profile.email, profile.live]
+        .some(field => field.toLowerCase().includes(term));
 
     const matchesStatus = statusFilter === 'All' || statusFilter === profile.restrictionType;
 
@@ -377,7 +379,7 @@ export default function ProfilesPage() {
               <i className="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400"></i>
               <input
                 type="text"
-                placeholder="Name, username, or location..."
+                placeholder="Name, username, email, or location..."
                 value={searchTerm}
                 onChange={(e) => { setSearchTerm(e.target.value); setCurrentPage(1); }}
                 className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#672DB7] focus:border-[#672DB7] cursor-text"
