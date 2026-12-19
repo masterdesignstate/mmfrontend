@@ -2225,7 +2225,7 @@ export default function UserProfilePage() {
         if (questionsForNumber.length > 0) {
           setSelectedQuestionNumber(questionNumber);
           setSelectedQuestionData(questionsForNumber);
-          openOwnMandatoryInEditor(questionNumber);
+          openOwnQuestionInEditor(questionNumber);
         }
       }
     } catch (error) {
@@ -2236,18 +2236,18 @@ export default function UserProfilePage() {
         questionsForNumber.sort((a: any, b: any) => (a.group_number || 0) - (b.group_number || 0));
         setSelectedQuestionNumber(questionNumber);
         setSelectedQuestionData(questionsForNumber);
-        openOwnMandatoryInEditor(questionNumber);
+        openOwnQuestionInEditor(questionNumber);
       }
     }
   };
 
   /**
-   * On your own profile a mandatory question opens straight in the onboarding editor (the
-   * new design) instead of the old answer view; Back returns to the list. On someone else's
+   * On your own profile a question opens straight in the step-by-step editor (the new
+   * design) instead of the old answer view; Back returns to the list. On someone else's
    * profile the old view stays, since it shows their answer, and Answer/Edit opens the editor.
    */
-  const openOwnMandatoryInEditor = (questionNumber: number) => {
-    if (!isViewingOwnProfile || !isMandatoryQuestionNumber(questionNumber)) return;
+  const openOwnQuestionInEditor = (questionNumber: number) => {
+    if (!isViewingOwnProfile) return;
     rememberQuestionsScroll();
     answerFormOriginRef.current = 'pending';
     setShowEditSaveMenu(false);
@@ -3774,7 +3774,7 @@ export default function UserProfilePage() {
       )}
 
       {/* Questions Modal Overlay */}
-      {showQuestionsModal && isAnsweringPending && selectedQuestionNumber && isMandatoryQuestionNumber(selectedQuestionNumber) && (
+      {showQuestionsModal && isAnsweringPending && selectedQuestionNumber && (
         <div role="dialog" aria-modal="true" aria-label="Answer question" className="fixed inset-0 z-[201] overflow-auto bg-black/40">
           <div className="mx-auto max-w-3xl">
             <LiveQuestionEditor key={selectedQuestionNumber} number={selectedQuestionNumber}
@@ -3784,7 +3784,7 @@ export default function UserProfilePage() {
         </div>
       )}
       {showQuestionsModal && (
-        <div className={isAnsweringPending && selectedQuestionNumber && isMandatoryQuestionNumber(selectedQuestionNumber) ? 'invisible' : undefined}>
+        <div className={isAnsweringPending && selectedQuestionNumber ? 'invisible' : undefined}>
         <div
           className="fixed inset-0 flex items-center justify-center z-[200]"
           style={{ backgroundColor: 'rgba(0, 0, 0, 0.3)' }}

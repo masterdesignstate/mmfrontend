@@ -50,6 +50,13 @@ export const idealMatchPrompt = (text: string) => {
     [/^Does (.+?) best describe you\??$/i, 'Does $1 best describe your ideal match?'],
     [/^To what extent does (.+?) describe you\??$/i, 'To what extent does $1 describe your ideal match?'],
     [/^Which (.+?) do you\b/i, 'Which $1 does your ideal match'],
+    // Member-written questions ("How much do you like rivers?") follow looser patterns.
+    [/^How (\w+) do you\b/i, 'How $1 does your ideal match'],
+    [/^What do you\b/i, 'What does your ideal match'],
+    [/^Are you\b/i, 'Is your ideal match'],
+    [/^Have you\b/i, 'Has your ideal match'],
+    [/^Did you\b/i, 'Did your ideal match'],
+    [/^(Would|Could|Can|Will) you\b/i, '$1 your ideal match'],
   ];
   for (const [pattern, replacement] of rules) {
     if (pattern.test(trimmed)) return trimmed.replace(pattern, replacement);

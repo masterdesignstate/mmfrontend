@@ -14,9 +14,10 @@ const UNAVAILABLE_COPY: Record<ProfileUnavailableReason, { title: string; body: 
     title: 'Profile unavailable',
     body: 'One of you updated your preferences, so this profile isn’t shown anymore.',
   },
+  // They hid the viewer. Same wording as no_match, so it doesn't tell anyone they were hidden.
   hidden: {
-    title: 'You hid this profile',
-    body: 'You can unhide them from the Hidden filter in Results.',
+    title: 'Profile unavailable',
+    body: 'This profile isn’t available to you anymore.',
   },
   inactive: {
     title: 'This profile isn’t active',

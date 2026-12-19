@@ -1253,13 +1253,13 @@ export default function CalculationPage() {
           <>
             {renderResultTable(
               displayResults1, p1Name, person1,
-              { preferenceMin: 'Them (1 min)', preferenceMax: 'Them (1 max)', counterpart: 'Me (2)', importance: 'IMP(1)' },
+              { preferenceMin: 'Them (1) min', preferenceMax: 'Them (1) max', counterpart: 'Me (2)', importance: 'IMP(1)' },
               dScore1, dMax1,
               p1RequiredIds
             )}
             {renderResultTable(
               displayResults2, p2Name, person2,
-              { preferenceMin: 'Them (2 min)', preferenceMax: 'Them (2 max)', counterpart: 'Me (1)', importance: 'IMP(2)' },
+              { preferenceMin: 'Them (2) min', preferenceMax: 'Them (2) max', counterpart: 'Me (1)', importance: 'IMP(2)' },
               dScore2, dMax2,
               p2RequiredIds
             )}

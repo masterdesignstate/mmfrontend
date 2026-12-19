@@ -1983,7 +1983,9 @@ function QuestionEditPageWrapper() {
   const router = useRouter();
   const number = Number(params.id);
   const leave = () => document.referrer.startsWith(location.origin) || window.history.state?.__NA && window.history.length > 1 ? router.back() : router.replace('/questions');
-  if (isDemo || !isMandatoryQuestionNumber(number)) {
+  // Every question opens in the step-by-step editor (two-way ideal match slider, note, Share
+  // and Required); only the demo keeps the old single-page form.
+  if (isDemo || !Number.isInteger(number) || number < RELATIONSHIP) {
     return isDemo ? <QuestionEditPageContent /> : (
       <ProtectedPageGate>
         <QuestionEditPageContent />

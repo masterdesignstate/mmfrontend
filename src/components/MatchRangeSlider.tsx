@@ -1,6 +1,7 @@
 'use client';
 
 import { ExtentSlider } from '@/app/design/EthnicitySample';
+import { ANSWER_SLIDER_ROW_WIDTH, ScaleLabelStrip } from './AnswerSliderRow';
 import { buildQuestionScaleLabels } from '@/utils/questionScales';
 import type { EditorQuestion, MatchSpan } from '@/services/api';
 
@@ -21,8 +22,8 @@ export default function MatchRangeSlider({ question, span, onChange, gradientThu
   return <div className="min-w-0">
     <ExtentSlider label={question.name || question.text} stops={question.stops} gradientThumb={gradientThumb}
       value={{ min: span[0], max: span[1] }} onChange={({ min, max }) => onChange([min, max])} />
-    {captions && <div className="mx-auto flex max-w-sm justify-between gap-3 text-xs text-gray-600">
-      <span>{labels[0]?.answer_text}</span><span>{labels.at(-1)?.answer_text}</span>
-    </div>}
+    {/* The same caption strip the Me slider shows (every label, under its stop), so the
+        ideal match step reads the scale the same way. */}
+    {captions && <div className={`${ANSWER_SLIDER_ROW_WIDTH} mt-1`}><ScaleLabelStrip labels={labels} /></div>}
   </div>;
 }

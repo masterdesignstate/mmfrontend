@@ -14,6 +14,7 @@ import { ImportanceBlock, NoteField } from '@/app/design/EthnicitySample';
 import animations from '@/app/design/ethnicityAnimations.module.css';
 import { idealMatchPrompt } from '@/utils/questionDisplay';
 import OnboardingShell, { OnboardingTitle } from './OnboardingShell';
+import InfoTip from './InfoTip';
 import AnswerSliderRow, { ANSWER_SLIDER_ROW_WIDTH } from './AnswerSliderRow';
 import MatchRangeSlider, { fullRange, questionLabels } from './MatchRangeSlider';
 import {
@@ -44,6 +45,27 @@ function readDraft(store: DraftStore | null): Draft {
   } catch {
     return emptyDraft();
   }
+}
+
+/**
+ * One row of the answer settings card: the label and its "?" on the left, the purple switch
+ * (the same one Settings uses) on the right.
+ */
+function SettingSwitch({ label, help, checked, onChange }: {
+  label: string; help: string; checked: boolean; onChange: (checked: boolean) => void;
+}) {
+  return <div className="flex items-center justify-between gap-4 px-4 py-3">
+    <span className="flex min-w-0 items-center gap-2">
+      <span className="text-sm font-medium text-gray-900">{label}</span>
+      <InfoTip label={`About ${label}`}>{help}</InfoTip>
+    </span>
+    <button type="button" role="switch" aria-checked={checked} aria-label={label} onClick={() => onChange(!checked)}
+      className="relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-300"
+      style={{ backgroundColor: checked ? '#672DB7' : '#ADADAD' }}>
+      <span className="inline-block h-5 w-5 rounded-full bg-white shadow transition-transform"
+        style={{ transform: checked ? 'translateX(20px)' : 'translateX(2px)' }} />
+    </button>
+  </div>;
 }
 
 export function OnboardingLogout({ resume }: { resume?: number }) {
@@ -207,7 +229,9 @@ export default function LiveQuestionEditor({ number, onboarding = false, preview
       showAnswerToast("Couldn't save");
     });
   };
-  const stepName = MANDATORY_QUESTION_TITLES[number] || title;
+  // Optional questions are often named by their own text; don't print it twice.
+  const ownText = rows[0]?.text?.trim() || '';
+  const stepName = MANDATORY_QUESTION_TITLES[number] || (title && title.trim() !== ownText ? title : `Question ${number}`);
   const canonical = MANDATORY_QUESTION_PROMPTS[number] || '';
   const groupQuestion = canonical && !items.some(q => q.text === canonical) ? canonical : '';
   const spoken = groupQuestion || selected?.text || '';
@@ -222,7 +246,7 @@ export default function LiveQuestionEditor({ number, onboarding = false, preview
     onNext={next} disabled={!rows.length} loading={saving} nextLabel={phase === 'importance' ? 'Save' : 'Next'}
     progressPercent={rows.length ? 100 * (draft.index + 1) / phases.length : 0}>
     <div className="mx-auto w-full min-w-0 max-w-[100%] sm:max-w-[640px] md:max-w-[630px] lg:max-w-[792px]">
-      <OnboardingTitle step={`${number}. ${stepName}`} question={heading} questionKey={groupQuestion ? phase : `${phase}-${selected?.id || 'none'}`} />
+      <OnboardingTitle step={stepName.startsWith('Question ') ? stepName : `${number}. ${stepName}`} question={heading} questionKey={groupQuestion ? phase : `${phase}-${selected?.id || 'none'}`} />
       {!!rows.length && <>
         {phase !== 'importance' && chips && (
           <div className={`flex min-w-0 flex-wrap justify-center gap-2 ${ANSWER_SLIDER_ROW_WIDTH}`}>{eligible.map(q => {
@@ -247,25 +271,29 @@ export default function LiveQuestionEditor({ number, onboarding = false, preview
         )}
         {phase !== 'importance' && chips && <SliderDrawer open={Boolean(selected)} question={selected}>
           {(shown) => phase === 'span'
-            ? <MatchRangeSlider captions={false} question={shown} span={shown.span || fullRange(shown)} onChange={span => update(shown.id, { span })} />
+            ? <MatchRangeSlider question={shown} span={shown.span || fullRange(shown)} onChange={span => update(shown.id, { span })} />
             : <AnswerSliderRow hideRowLabel label={shown.text} labels={questionLabels(shown)} value={shown.me ?? shown.stops[Math.floor(shown.stops.length / 2)]} onChange={me => update(shown.id, { me })} />}
         </SliderDrawer>}
         {phase !== 'importance' && !chips && selected && <div key={phase + selected.id} className={`${animations.slide} mt-1`}>
           {phase === 'span'
-            ? <MatchRangeSlider captions={false} question={selected} span={selected.span || fullRange(selected)} onChange={span => update(selected.id, { span })} />
+            ? <MatchRangeSlider question={selected} span={selected.span || fullRange(selected)} onChange={span => update(selected.id, { span })} />
             : <AnswerSliderRow hideRowLabel label={selected.text} labels={questionLabels(selected)} value={selected.me ?? selected.stops[Math.floor(selected.stops.length / 2)]} onChange={me => update(selected.id, { me })} />}
         </div>}
         {phase === 'importance' && ref && <>
           <ImportanceBlock showHeading={false} value={ref.importance} onChange={importance => patchSelected({ importance })} />
           <NoteField value={ref.note} onChange={note => patchSelected({ note })} />
-          {!onboarding && <div className="flex justify-center gap-4 text-sm">
-            {number >= FIRST_OPTIONAL_QUESTION_NUMBER && <label><input type="checkbox" checked={ref.required} onChange={e => patchSelected({ required: e.target.checked })} /> Required for me</label>}
-            <label><input type="checkbox" checked={ref.shared} onChange={e => patchSelected({ shared: e.target.checked })} /> Share my answer</label>
+          {/* Answer settings sit with the note in one card: a single row on mandatory
+              questions (Share), two on optional ones (Share, Required for me). */}
+          {!onboarding && <div className={`mt-4 divide-y divide-purple-100 rounded-xl border border-purple-200 bg-white ${ANSWER_SLIDER_ROW_WIDTH}`}>
+            <SettingSwitch label="Share my answer" checked={ref.shared} onChange={shared => patchSelected({ shared })}
+              help="Show your answer to this question on your profile. Turn it off to keep it private; it still counts toward your matches." />
+            {number >= FIRST_OPTIONAL_QUESTION_NUMBER && <SettingSwitch label="Required for me" checked={ref.required} onChange={required => patchSelected({ required })}
+              help="Only match with people who have answered this question." />}
           </div>}
         </>}
       </>}
       {!onboarding && number >= FIRST_OPTIONAL_QUESTION_NUMBER && rows.some(q => q.me !== null || q.active) && (
-        <button type="button" disabled={saving} className="text-sm font-semibold text-purple-900"
+        <button type="button" disabled={saving} className={`mt-6 block text-center text-sm font-semibold text-gray-500 hover:text-red-700 ${ANSWER_SLIDER_ROW_WIDTH}`}
           onClick={async () => {
             setSaving(true);
             try {
