@@ -555,8 +555,18 @@ function sendToLoginAfterExpiry(): void {
 }
 
 class ApiService {
+  /** A CSRF token for member-session writes. Fetch it ahead of time for a write that must
+   *  survive leaving the page (see saveQuestion). */
+  async getCsrfToken(): Promise<string> {
+    const csrfResponse = await fetch('/member-api/auth/csrf/', { cache: 'no-store' });
+    if (!csrfResponse.ok) throw new Error('Could not verify your session. Please try again.');
+    const { csrf_token } = await csrfResponse.json();
+    return csrf_token;
+  }
+
   private async request(
     endpoint: string, method: string, data?: Record<string, unknown>, memberSession = false,
+    { csrfToken, keepalive = false }: { csrfToken?: string; keepalive?: boolean } = {},
   ): Promise<unknown> {
     const url = `${memberSession ? '/member-api' : API_BASE_URL}${endpoint}`;
     const headers: HeadersInit = {};
@@ -566,14 +576,12 @@ class ApiService {
     }
 
     if (memberSession && method !== 'GET') {
-      const csrfResponse = await fetch('/member-api/auth/csrf/', { cache: 'no-store' });
-      if (!csrfResponse.ok) throw new Error('Could not verify your session. Please try again.');
-      const { csrf_token } = await csrfResponse.json();
-      headers['X-CSRFToken'] = csrf_token;
+      headers['X-CSRFToken'] = csrfToken || await this.getCsrfToken();
     }
 
     const options: RequestInit = { method, headers };
     if (memberSession) options.cache = 'no-store';
+    if (keepalive) options.keepalive = true;
 
     if (data) {
       options.body = JSON.stringify(data);
@@ -798,8 +806,11 @@ class ApiService {
     return this.request(number ? `/question-editor/${number}/` : '/question-editor/', 'GET', undefined, true) as Promise<EditorQuestion[]>;
   }
 
-  async saveQuestion(number: number, edits: Record<string, EditorEdit>): Promise<void> {
-    await this.request(`/question-editor/${number}/`, 'PUT', { edits }, true);
+  /** With a csrfToken fetched beforehand, the save is a single keepalive request, so it still
+   *  reaches the server when the editor closes by leaving the page (router.back() after a
+   *  direct page load). */
+  async saveQuestion(number: number, edits: Record<string, EditorEdit>, csrfToken?: string): Promise<void> {
+    await this.request(`/question-editor/${number}/`, 'PUT', { edits }, true, { csrfToken, keepalive: true });
   }
 
   /** idealMatchQuestions: the questions shown in "My ideal match"; omit to leave them as they are. */

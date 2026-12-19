@@ -109,6 +109,12 @@ export default function LiveQuestionEditor({ number, onboarding = false, preview
   const [saving, setSaving] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const savedRef = useRef(false);
+  // Fetched up front so Save is one keepalive request that survives the editor leaving the page.
+  const csrfRef = useRef<Promise<string | undefined> | null>(null);
+  useEffect(() => {
+    if (preview) return;
+    csrfRef.current = apiService.getCsrfToken().catch(() => undefined);
+  }, [preview]);
 
   useEffect(() => {
     let live = true;
@@ -220,7 +226,8 @@ export default function LiveQuestionEditor({ number, onboarding = false, preview
     showAnswerToast('Answered');
     onSaved();
     const draftStore = storage;
-    void apiService.saveQuestion(number, edits).then(() => {
+    const csrf = csrfRef.current ?? Promise.resolve(undefined);
+    void csrf.then(token => apiService.saveQuestion(number, edits, token)).then(() => {
       if (draftStore) localStorage.removeItem(draftStore.key);
       window.dispatchEvent(new CustomEvent('question-saved', { detail: { number } }));
       return mutate(key => typeof key === 'string' && (key.includes('/answers/') || key.includes('/questions/') || key.endsWith('/' + localStorage.getItem('user_id') + '/')), undefined, { revalidate: true });

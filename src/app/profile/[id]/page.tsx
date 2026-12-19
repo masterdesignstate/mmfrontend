@@ -1513,22 +1513,7 @@ export default function UserProfilePage() {
           });
         }
 
-        // Remove the other user's like tag for the current user (if they liked us)
-        console.log('🚫 Removing like tag from other user because we are hiding them');
-        try {
-          await fetch(`${getApiUrl(API_ENDPOINTS.USER_RESULTS)}/toggle_tag/`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              user_id: userId, // The other user
-              result_user_id: currentUserId, // The current user
-              tag: 'Like',
-            }),
-          });
-        } catch (error) {
-          // If the like tag doesn't exist, that's fine - just log and continue
-          console.log('ℹ️ Other user may not have liked us, or tag already removed');
-        }
+        // The backend withdraws their like on us when we hide them.
       }
 
       // If approving or liking, first remove hide tag
@@ -1564,22 +1549,7 @@ export default function UserProfilePage() {
           });
         }
 
-        // Remove the other user's like tag for the current user (if they liked us)
-        console.log('🚫 Removing like tag from other user because we are unapproving them');
-        try {
-          await fetch(`${getApiUrl(API_ENDPOINTS.USER_RESULTS)}/toggle_tag/`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              user_id: userId, // The other user
-              result_user_id: currentUserId, // The current user
-              tag: 'Like',
-            }),
-          });
-        } catch (error) {
-          // If the like tag doesn't exist, that's fine - just log and continue
-          console.log('ℹ️ Other user may not have liked us, or tag already removed');
-        }
+        // The backend withdraws their like on us when we unapprove them.
       }
 
       // Now toggle the requested tag
