@@ -12,6 +12,43 @@ import posthog from 'posthog-js';
 import InfoTip from '@/components/InfoTip';
 import { LOG_OUT_ERROR, logOut } from '@/utils/logOut';
 
+type SavedUser = {
+  email?: string; username?: string; first_name?: string; last_name?: string;
+  tagline?: string | null; date_of_birth?: string | null; height?: number | null;
+  from_location?: string | null; live?: string | null; bio?: string | null;
+};
+
+/** The form's fields from an account that already went through this step. Height is stored in
+ *  cm and shown as feet and inches; the date is stored YYYY-MM-DD and typed MM/DD/YYYY. */
+function savedDetailsFrom(user: SavedUser) {
+  let heightDigits = '';
+  let height = '';
+  if (user.height) {
+    const totalInches = Math.round(user.height / 2.54);
+    const feet = Math.floor(totalInches / 12);
+    const inches = totalInches % 12;
+    if (feet >= 4 && feet <= 7) {
+      heightDigits = `${feet}${inches}`;
+      height = `${feet}' ${inches}"`;
+    }
+  }
+  const dob = /^(\d{4})-(\d{2})-(\d{2})$/.exec(user.date_of_birth || '');
+  return {
+    heightDigits,
+    form: {
+      fullName: [user.first_name, user.last_name].filter(Boolean).join(' '),
+      // Signup sets the username to the email until this step picks a real one.
+      username: user.username && user.username !== user.email ? user.username : '',
+      tagline: user.tagline || '',
+      dateOfBirth: dob ? `${dob[2]}/${dob[3]}/${dob[1]}` : '',
+      height,
+      from: user.from_location || '',
+      live: user.live || '',
+      bio: user.bio || '',
+    },
+  };
+}
+
 export default function PersonalDetailsPage() {
   const [formData, setFormData] = useState({
     fullName: '',
@@ -75,14 +112,27 @@ export default function PersonalDetailsPage() {
     if (email) {
       setUserCredentials({ user_id, email });
     } else {
-      // Returning user (e.g. from introcard back button) — fetch email from backend
+      // Returning user (e.g. from introcard back button): load their account and fill the
+      // form with what they already saved, instead of showing it blank.
       setUserCredentials(prev => ({ ...prev, user_id }));
       fetch(getApiUrl(`/users/${user_id}/`))
         .then(res => res.ok ? res.json() : null)
         .then(data => {
-          if (data?.email) {
+          if (!data) return;
+          if (data.email) {
             setUserCredentials({ user_id, email: data.email });
           }
+          const saved = savedDetailsFrom(data);
+          if (saved.heightDigits) setHeightDigits(prev => prev || saved.heightDigits);
+          setFormData(prev => {
+            const next = { ...prev };
+            for (const key of Object.keys(saved.form) as (keyof typeof prev)[]) {
+              const value = saved.form[key];
+              // Keep anything already typed; 'live' starts as Austin, so a saved city replaces that.
+              if (value && (!prev[key] || (key === 'live' && prev.live === 'Austin'))) next[key] = value;
+            }
+            return next;
+          });
         })
         .catch(() => {});
     }

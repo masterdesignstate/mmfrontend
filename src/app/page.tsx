@@ -37,9 +37,15 @@ const featureCards = [
     ),
   },
   {
-    title: 'Open to All',
-    description: 'Stay flexible when any answer works for you',
-    icon: <ToggleIcon color={purple} />,
+    title: 'Answer Range',
+    description: 'Pick a range when more than one answer works for you',
+    icon: (
+      <svg className="h-5 w-5 text-[#672DB7]" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+        <path strokeLinecap="round" strokeWidth={2} d="M3 12h18" />
+        <circle cx="8" cy="12" r="2.5" fill="currentColor" />
+        <circle cx="16" cy="12" r="2.5" fill="currentColor" />
+      </svg>
+    ),
   },
   {
     title: 'Required',
@@ -77,7 +83,7 @@ const productFeatures = [
   {
     number: '02',
     title: 'Your priorities set the signal',
-    description: 'Rate importance, stay open to all when you are flexible, and mark the questions you need another person to answer.',
+    description: 'Rate importance, pick a range when more than one answer works, and mark the questions you need another person to answer.',
   },
   {
     number: '03',

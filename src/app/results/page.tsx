@@ -1103,15 +1103,11 @@ function ResultsPageContent() {
     if (!currentUserId) return;
 
     try {
-      const response = await fetch(`${getApiUrl(API_ENDPOINTS.USER_RESULTS)}/toggle_tag/`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+      const response = await apiService.memberPost('/results/toggle_tag/', {
           user_id: currentUserId,
           result_user_id: userId,
           tag: tagName,
-        }),
-      });
+        });
 
       if (!response.ok) {
         // Surface the new "required questions unanswered" gate cleanly
@@ -1355,15 +1351,11 @@ function ResultsPageContent() {
 
       // Send note if provided
       if (noteText.trim()) {
-        await fetch(`${getApiUrl(API_ENDPOINTS.USER_RESULTS)}/send_note/`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
+        await apiService.memberPost('/results/send_note/', {
             sender_id: currentUserId,
             recipient_id: profileId,
             note: noteText.trim(),
-          }),
-        });
+          });
         posthog.capture('note_sent', { recipient_id: profileId });
       }
 

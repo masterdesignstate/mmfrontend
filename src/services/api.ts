@@ -564,6 +564,17 @@ class ApiService {
     return csrf_token;
   }
 
+  /** POST as the signed-in member and hand back the raw response, for callers that read the
+   *  status and error codes themselves (likes, hides, notes). */
+  async memberPost(endpoint: string, data: Record<string, unknown>): Promise<Response> {
+    return fetch(`/member-api${endpoint}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-CSRFToken': await this.getCsrfToken() },
+      body: JSON.stringify(data),
+      cache: 'no-store',
+    });
+  }
+
   private async request(
     endpoint: string, method: string, data?: Record<string, unknown>, memberSession = false,
     { csrfToken, keepalive = false }: { csrfToken?: string; keepalive?: boolean } = {},

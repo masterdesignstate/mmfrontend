@@ -1327,27 +1327,19 @@ export default function UserProfilePage() {
     try {
       // Remove hide tag if present before adding like
       if (selectedTags.includes('hide')) {
-        await fetch(`${getApiUrl(API_ENDPOINTS.USER_RESULTS)}/toggle_tag/`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
+        await apiService.memberPost('/results/toggle_tag/', {
             user_id: currentUserId,
             result_user_id: userId,
             tag: 'Hide',
-          }),
-        });
+          });
       }
 
       // Add like tag
-      const likeResp = await fetch(`${getApiUrl(API_ENDPOINTS.USER_RESULTS)}/toggle_tag/`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+      const likeResp = await apiService.memberPost('/results/toggle_tag/', {
           user_id: currentUserId,
           result_user_id: userId,
           tag: 'Like',
-        }),
-      });
+        });
 
       if (!likeResp.ok) {
         if (likeResp.status === 403) {
@@ -1377,15 +1369,11 @@ export default function UserProfilePage() {
       // If there's a note, send it to the backend
       let noteSent = false;
       if (noteText.trim()) {
-        const noteResponse = await fetch(`${getApiUrl(API_ENDPOINTS.USER_RESULTS)}/send_note/`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
+        const noteResponse = await apiService.memberPost('/results/send_note/', {
             sender_id: currentUserId,
             recipient_id: userId,
             note: noteText.trim(),
-          }),
-        });
+          });
 
         if (noteResponse.ok) {
           noteSent = true;
@@ -1489,28 +1477,20 @@ export default function UserProfilePage() {
       if (normalizedTag === 'hide' && !isCurrentlySelected) {
         // Remove approve tag if present
         if (selectedTags.includes('approve')) {
-          await fetch(`${getApiUrl(API_ENDPOINTS.USER_RESULTS)}/toggle_tag/`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
+          await apiService.memberPost('/results/toggle_tag/', {
               user_id: currentUserId,
               result_user_id: userId,
               tag: 'Approve',
-            }),
-          });
+            });
         }
 
         // Remove like tag if present
         if (selectedTags.includes('like')) {
-          await fetch(`${getApiUrl(API_ENDPOINTS.USER_RESULTS)}/toggle_tag/`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
+          await apiService.memberPost('/results/toggle_tag/', {
               user_id: currentUserId,
               result_user_id: userId,
               tag: 'Like',
-            }),
-          });
+            });
         }
 
         // The backend withdraws their like on us when we hide them.
@@ -1521,15 +1501,11 @@ export default function UserProfilePage() {
         // Remove hide tag if present
         if (selectedTags.includes('hide')) {
           console.log('🚫 Removing hide tag before adding', normalizedTag);
-          await fetch(`${getApiUrl(API_ENDPOINTS.USER_RESULTS)}/toggle_tag/`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
+          await apiService.memberPost('/results/toggle_tag/', {
               user_id: currentUserId,
               result_user_id: userId,
               tag: 'Hide',
-            }),
-          });
+            });
         }
       }
 
@@ -1538,34 +1514,22 @@ export default function UserProfilePage() {
         // Remove like tag if present
         if (selectedTags.includes('like')) {
           console.log('🚫 Removing like tag because approve is being removed');
-          await fetch(`${getApiUrl(API_ENDPOINTS.USER_RESULTS)}/toggle_tag/`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
+          await apiService.memberPost('/results/toggle_tag/', {
               user_id: currentUserId,
               result_user_id: userId,
               tag: 'Like',
-            }),
-          });
+            });
         }
 
         // The backend withdraws their like on us when we unapprove them.
       }
 
       // Now toggle the requested tag
-      const response = await fetch(
-        `${getApiUrl(API_ENDPOINTS.USER_RESULTS)}/toggle_tag/`,
-        {
-          method: 'POST',
-
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
+      const response = await apiService.memberPost('/results/toggle_tag/', {
             user_id: currentUserId,
             result_user_id: userId,
             tag: tag,
-          }),
-        }
-      );
+          });
 
       if (!response.ok) {
         // Revert on error
@@ -2839,19 +2803,11 @@ export default function UserProfilePage() {
     const currentUserId = localStorage.getItem('user_id');
     if (!currentUserId || !userId) return;
 
-    const response = await fetch(
-      `${getApiUrl(API_ENDPOINTS.USER_RESULTS)}/toggle_tag/`,
-      {
-        method: 'POST',
-
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+    const response = await apiService.memberPost('/results/toggle_tag/', {
           user_id: currentUserId,
           result_user_id: userId,
           tag: tag,
-        }),
-      }
-    );
+        });
 
     if (!response.ok) {
       let payload: { error?: string; message?: string } | null = null;
