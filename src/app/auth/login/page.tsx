@@ -65,12 +65,12 @@ export default function LoginPage() {
     }
   }, []);
 
-  // Clear all stored data when landing on login page (but preserve celebrated matches)
+  // Clear all stored data when landing on login page
   useEffect(() => {
     // Save keys to preserve before clearing
     const preservedKeys: { [key: string]: string } = {};
     Object.keys(localStorage).forEach(key => {
-      if (key.startsWith('live_onboarding_') || key.startsWith(PREVIEW_STORAGE_PREFIX) || key.startsWith('celebrated_matches_') || key.startsWith('onboarding_answered_numbers_') || key.startsWith('impostor_') || key === 'is_impostor') {
+      if (key.startsWith('live_onboarding_') || key.startsWith(PREVIEW_STORAGE_PREFIX) || key.startsWith('onboarding_answered_numbers_') || key.startsWith('impostor_') || key === 'is_impostor') {
         preservedKeys[key] = localStorage.getItem(key) || '';
       }
     });

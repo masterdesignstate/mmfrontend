@@ -1,8 +1,9 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import OnboardingShell from '@/components/OnboardingShell';
+import OnboardingHero from '@/components/OnboardingHero';
 import MandatoryQuestionList from '@/components/MandatoryQuestionList';
 import { OnboardingLogout } from '@/components/LiveQuestionEditor';
 import { useQuestionMetadata } from '@/hooks/useQuestionMetadata';
@@ -11,8 +12,12 @@ import { compareOnboardingOrder, MANDATORY_QUESTION_PROMPTS } from '@/constants/
 
 export default function MandatoryPage() {
   const router = useRouter();
+  // The introduction page sends people here with ?intro=1: they see the title first, while the
+  // list loads behind it. Coming back from a question goes straight to the list.
+  const showIntro = useSearchParams().get('intro') === '1';
+  const [continued, setContinued] = useState(false);
   const [user, setUser] = useState<string | null>(null);
-  const { mandatoryQuestionNumbers, metadataError } = useQuestionMetadata();
+  const { mandatoryQuestionNumbers, metadataError, metadataLoading } = useQuestionMetadata();
   const { answeredQuestionNumbers, answeredLoading, answeredError } = useAnsweredQuestions(user);
   useEffect(() => {
     const id = localStorage.getItem('user_id');
@@ -38,9 +43,24 @@ export default function MandatoryPage() {
     const saved = sessionStorage.getItem('list-scroll:' + location.pathname);
     if (!scroller || saved == null) return;
     scroller.scrollTop = Number(saved);
-  }, [rows.length]);
+  }, [rows.length, showIntro]);
   const first = rows.find(row => !row.answered);
   const error = metadataError || answeredError;
+  const ready = Boolean(user) && !metadataLoading && !answeredLoading;
+  useEffect(() => {
+    if (showIntro && continued && ready) router.replace('/auth/mandatory');
+  }, [showIntro, continued, ready, router]);
+  const title = <>Mandatory <span className="text-[#672DB7]">Questions</span></>;
+  if (showIntro) return <OnboardingShell headerBrand={<b>Compatible<span className="text-[#672DB7]">First</span></b>}
+    headerAction={<OnboardingLogout />} nextLabel="Continue" loading={continued}
+    onBack={() => router.push('/auth/introcard' + (user ? '?user_id=' + user : ''))}
+    onNext={() => setContinued(true)}>
+    <div className="mx-auto w-full max-w-xl pb-2">
+      <OnboardingHero title={title}>
+        These questions are the foundation of CompatibleFirst, which are mandatory for all users.
+      </OnboardingHero>
+    </div>
+  </OnboardingShell>;
   return <OnboardingShell headerBrand={<b>Compatible<span className="text-[#672DB7]">First</span></b>}
     headerAction={<OnboardingLogout />} disabled={!user || answeredLoading || !rows.length || !!error}
     nextLabel={first ? 'Continue questions' : 'Continue to profile'}
@@ -49,10 +69,7 @@ export default function MandatoryPage() {
       else { localStorage.setItem('mandatory_questions_complete_' + user, 'true'); router.push('/feed'); }
     }}>
     <div className="mx-auto w-full max-w-xl pb-2">
-      <div className="mb-5 rounded-3xl border border-purple-100 bg-gradient-to-br from-purple-100 via-purple-50 to-white px-6 py-8">
-        <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Mandatory <span className="text-[#672DB7]">Questions</span></h1>
-        <p className="mt-3 text-sm leading-relaxed text-gray-700">Share what makes you who you are and what matters to you in a match. Everyone answers these questions before appearing in Results.</p>
-      </div>
+      <h1 className="mb-4 text-2xl font-bold tracking-tight text-gray-950 sm:text-3xl">{title}</h1>
       {error ? <p role="alert">Could not load your questions. <button onClick={() => location.reload()}>Retry</button></p> : <MandatoryQuestionList rows={rows} showCounts={false} />}
     </div>
   </OnboardingShell>;

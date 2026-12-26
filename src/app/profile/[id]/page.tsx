@@ -243,7 +243,6 @@ export default function UserProfilePage() {
   const [selectedGroupedQuestionId, setSelectedGroupedQuestionId] = useState<string | null>(null);
   const [showApprovalPopup, setShowApprovalPopup] = useState(false);
   const [showMatchCelebration, setShowMatchCelebration] = useState(false);
-  const [celebratedMatch, setCelebratedMatch] = useState(false);
   const [compatibility, setCompatibility] = useState<{
     overall_compatibility: number;
     compatible_with_me: number;
@@ -871,85 +870,11 @@ export default function UserProfilePage() {
     return () => window.removeEventListener('question-saved', refresh);
   }, []);
 
-  // Check for matches on page load and show celebrations for uncelebrated matches
-  // Helper function to create a consistent match key from two user IDs
-  const getMatchKey = (userId1: string, userId2: string): string => {
-    // Sort IDs to ensure consistent key regardless of order
-    const sorted = [userId1, userId2].sort();
-    return `${sorted[0]}_${sorted[1]}`;
-  };
-
-  const checkForMatchesOnLoad = async () => {
+  // Show the match pop-up if the server says this member hasn't been shown this match yet.
+  const celebrateUnseenMatch = async () => {
     const currentUserId = localStorage.getItem('user_id');
     if (!currentUserId || !userId) return;
-
-    try {
-      // Check if I've liked this user
-      const myTagsResponse = await fetch(
-        `${getApiUrl(API_ENDPOINTS.USER_RESULTS)}/user_tags/?user_id=${currentUserId}&result_user_id=${userId}`,
-        { headers: { 'Content-Type': 'application/json' } }
-      );
-
-      if (!myTagsResponse.ok) return;
-
-      const myTagsData = await myTagsResponse.json();
-      const myNormalizedTags = (myTagsData.tags || []).map((tag: string) => tag.toLowerCase());
-      const iLikedThem = myNormalizedTags.includes('like');
-
-      if (!iLikedThem) return;
-
-      // Get celebrated matches from localStorage (stored as match pairs)
-      const celebratedMatchesKey = `celebrated_matches_${currentUserId}`;
-      const celebratedMatchesStr = localStorage.getItem(celebratedMatchesKey);
-      const celebratedMatches = celebratedMatchesStr ? new Set(JSON.parse(celebratedMatchesStr)) : new Set();
-
-      // Create match key for this pair
-      const matchKey = getMatchKey(currentUserId, userId);
-
-      // Skip if already celebrated, but verify match still exists
-      if (celebratedMatches.has(matchKey)) {
-        // Verify the match still exists - if not, remove from celebrated list
-        const theirTagsResponse = await fetch(
-          `${getApiUrl(API_ENDPOINTS.USER_RESULTS)}/user_tags/?user_id=${userId}&result_user_id=${currentUserId}`,
-          { headers: { 'Content-Type': 'application/json' } }
-        );
-
-        if (theirTagsResponse.ok) {
-          const theirData = await theirTagsResponse.json();
-          const theirNormalizedTags = (theirData.tags || []).map((tag: string) => tag.toLowerCase());
-          
-          // If match no longer exists, remove from celebrated list
-          if (!theirNormalizedTags.includes('like')) {
-            celebratedMatches.delete(matchKey);
-            localStorage.setItem(celebratedMatchesKey, JSON.stringify(Array.from(celebratedMatches)));
-          }
-        }
-        return;
-      }
-
-      // Check if they've liked me back
-      const theirTagsResponse = await fetch(
-        `${getApiUrl(API_ENDPOINTS.USER_RESULTS)}/user_tags/?user_id=${userId}&result_user_id=${currentUserId}`,
-        { headers: { 'Content-Type': 'application/json' } }
-      );
-
-      if (theirTagsResponse.ok) {
-        const theirData = await theirTagsResponse.json();
-        const theirNormalizedTags = (theirData.tags || []).map((tag: string) => tag.toLowerCase());
-        
-        if (theirNormalizedTags.includes('like')) {
-          // It's a match! Show celebration
-          setShowMatchCelebration(true);
-          setCelebratedMatch(true);
-          
-          // Mark as celebrated using match key
-          celebratedMatches.add(matchKey);
-          localStorage.setItem(celebratedMatchesKey, JSON.stringify(Array.from(celebratedMatches)));
-        }
-      }
-    } catch (error) {
-      console.error('Error checking for matches on load:', error);
-    }
+    if (await apiService.claimMatchCelebration(currentUserId, userId)) setShowMatchCelebration(true);
   };
 
   // Fetch tags for this user and check for match
@@ -989,12 +914,10 @@ export default function UserProfilePage() {
           setTagsFromProfileUser([]);
         }
 
-        // Check for matches on page load
-        checkForMatchesOnLoad();
-
         const iLikedThem = normalizedTags.includes('like');
         const theyLikedMe = theirNormalizedTags.includes('like');
         setHasMatch(iLikedThem && theyLikedMe);
+        if (iLikedThem && theyLikedMe) await celebrateUnseenMatch();
       } catch (error) {
         console.error('Error fetching tags:', error);
       }
@@ -2663,8 +2586,6 @@ export default function UserProfilePage() {
           if (!selectedTags.includes('approve')) {
             await toggleTagAPI('Approve');
           }
-          // Reset celebration flag when unmatching to allow re-celebration
-          setCelebratedMatch(false);
           // Check for match after removing like
           await checkForMatch(newSelectedTags);
           break;
@@ -2776,22 +2697,8 @@ export default function UserProfilePage() {
         const theyLikedMe = theirNormalizedTags.includes('like');
         const isMatch = iLikedThem && theyLikedMe;
 
-        // Trigger celebration if it's a new match and hasn't been celebrated yet
-        if (isMatch && !hasMatch && !celebratedMatch) {
-          setShowMatchCelebration(true);
-          setCelebratedMatch(true);
-          
-          // Save to localStorage to prevent showing again
-          const celebratedMatchesKey = `celebrated_matches_${currentUserId}`;
-          const existingMatches = localStorage.getItem(celebratedMatchesKey);
-          const matchesSet = existingMatches ? new Set(JSON.parse(existingMatches)) : new Set();
-          // Use match key (sorted pair) instead of just userId
-          const matchKey = getMatchKey(currentUserId, userId);
-          matchesSet.add(matchKey);
-          localStorage.setItem(celebratedMatchesKey, JSON.stringify(Array.from(matchesSet)));
-        }
-
         setHasMatch(isMatch);
+        if (isMatch && !hasMatch) await celebrateUnseenMatch();
       }
     } catch (error) {
       console.error('Error checking for match:', error);

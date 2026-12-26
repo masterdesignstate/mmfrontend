@@ -554,6 +554,12 @@ function sendToLoginAfterExpiry(): void {
   window.location.assign('/auth/login?expired=1');
 }
 
+export interface UnseenMatch {
+  id: string;
+  name: string;
+  profile_photo: string | null;
+}
+
 class ApiService {
   /** A CSRF token for member-session writes. Fetch it ahead of time for a write that must
    *  survive leaving the page (see saveQuestion). */
@@ -573,6 +579,21 @@ class ApiService {
       body: JSON.stringify(data),
       cache: 'no-store',
     });
+  }
+
+  /** A match this member hasn't been shown yet (optionally with one person), or null. The server
+   *  marks it shown as it answers, so the pop-up appears once per match on any browser. */
+  async claimMatchCelebration(userId: string, matchedUserId?: string): Promise<UnseenMatch | null> {
+    try {
+      const response = await this.memberPost('/results/claim_match_celebration/', {
+        user_id: userId,
+        ...(matchedUserId && { result_user_id: matchedUserId }),
+      });
+      return response.ok ? (await response.json()).match : null;
+    } catch (error) {
+      console.error('Error checking for new matches:', error);
+      return null;
+    }
   }
 
   private async request(

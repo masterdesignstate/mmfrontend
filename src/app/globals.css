@@ -54,6 +54,10 @@ body {
   animation: question-side-in 280ms ease-out;
 }
 
+.intro-card {
+  animation: question-side-in 360ms ease-out backwards;
+}
+
 @keyframes answer-toast-in {
   from { opacity: 0; transform: translateY(8px); }
   to { opacity: 1; transform: translateY(0); }
@@ -107,6 +111,7 @@ body {
   .mobile-ota-track-glow,
   .mobile-ota-thumb-glow,
   .mobile-value-label-in,
+  .intro-card,
   .answer-toast-in {
     animation: none;
   }

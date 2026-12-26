@@ -1,11 +1,47 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, type ReactNode } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { getApiUrl, API_ENDPOINTS } from '@/config/api';
 import { ONBOARDING_STEPS } from '@/constants/mandatoryQuestions';
 import OnboardingShell from '@/components/OnboardingShell';
-import { hasSeenOnboardingDemo } from '@/utils/onboardingDemo';
+import OnboardingHero from '@/components/OnboardingHero';
+import { useQuestionMetadata } from '@/hooks/useQuestionMetadata';
+import { useAnsweredQuestions } from '@/hooks/useAnsweredQuestions';
+
+/** In the order the question editor asks for them. */
+const FEATURES: { title: string; description: string; icon: ReactNode }[] = [
+  {
+    title: '1–5 Answers',
+    description: 'Answer questions on a 1 to 5 scale.',
+    icon: <><path d="M3 12h18" /><circle cx="14" cy="12" r="3" fill="currentColor" /></>,
+  },
+  {
+    title: 'My Ideal Match',
+    description: 'Submit answers that define what you’re looking for.',
+    icon: <path d="M4.3 6.3a4.5 4.5 0 000 6.4L12 20.4l7.7-7.7a4.5 4.5 0 00-6.4-6.4L12 7.6l-1.3-1.3a4.5 4.5 0 00-6.4 0z" />,
+  },
+  {
+    title: 'My Answers',
+    description: 'Submit answers that define who you are.',
+    icon: <path d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />,
+  },
+  {
+    title: 'Importance',
+    description: 'Rate how much each question matters to you.',
+    icon: <path d="M5 20v-5M12 20V10M19 20V4" />,
+  },
+  {
+    title: 'Add Note',
+    description: 'An open-ended space to add context to any question.',
+    icon: <path d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5M17.6 3.6a2 2 0 112.8 2.8L12 14.8 8 16l1.2-4 8.4-8.4z" />,
+  },
+  {
+    title: 'Share Answer',
+    description: 'Control what you can share with other users.',
+    icon: <><path d="M2.5 12S6 5 12 5s9.5 7 9.5 7-3.5 7-9.5 7-9.5-7-9.5-7z" /><circle cx="12" cy="12" r="3" /></>,
+  },
+];
 
 export default function IntroCardPage() {
   const router = useRouter();
@@ -14,6 +50,9 @@ export default function IntroCardPage() {
   const [answeredNumbers, setAnsweredNumbers] = useState<Set<number>>(new Set());
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string>('');
+  // Loaded here so the mandatory question list is ready before anyone reaches it.
+  useQuestionMetadata();
+  useAnsweredQuestions(userId || null);
 
   // `_v2_` because the mandatory block was renumbered from 1-10 to 1-14; a stale list
   // of old numbers would resume onboarding at the wrong step.
@@ -122,22 +161,9 @@ export default function IntroCardPage() {
         .map(step => step.number)
         .find(qn => !freshSet.has(qn));
 
-      const params = new URLSearchParams({ user_id: userId });
-
-      if (!nextUnanswered) {
-        router.push('/auth/mandatory');
-        return;
-      }
-
-      const destination = '/auth/mandatory';
-
-      // The practice question runs once, right before someone's very first question.
-      if (nextUnanswered === ONBOARDING_STEPS[0].number && !hasSeenOnboardingDemo(userId)) {
-        const demoParams = new URLSearchParams({ user_id: userId, next: destination });
-        router.push(`/auth/demo-question?${demoParams.toString()}`);
-      } else {
-        router.push(destination);
-      }
+      // The guided tour (/auth/demo-question) is switched off for now: the page is still there,
+      // but nothing links to it. Send first-timers through it from here to bring it back.
+      router.push(nextUnanswered ? '/auth/mandatory?intro=1' : '/auth/mandatory');
     } catch (error) {
       console.error('Error navigating:', error);
       setError(error instanceof Error ? error.message : 'Failed to navigate');
@@ -153,139 +179,41 @@ export default function IntroCardPage() {
 
   return (
     <OnboardingShell
-      headerTitle="CompatibleFirst"
+      headerBrand={<b>Compatible<span className="text-[#672DB7]">First</span></b>}
       progressPercent={25}
       onBack={handleBack}
       onNext={handleNext}
       loading={loading}
     >
-      {/* Centered content */}
-      <div className="mx-auto w-full max-w-xl">
+      <div className="mx-auto w-full max-w-2xl pb-2">
+        <OnboardingHero title={<span className="text-[#672DB7]">Introduction</span>}>
+          The basic mechanics of CompatibleFirst.
+        </OnboardingHero>
 
+        {error && (
+          <div role="alert" className="mb-3 rounded-lg border border-red-400 bg-red-100 p-3 text-sm text-red-700">
+            {error}
+          </div>
+        )}
 
-      {/* Error */}
-      {error && (
-        <div className="mb-3 p-3 bg-red-100 border border-red-400 text-red-700 rounded-lg text-sm">
-          {error}
-        </div>
-      )}
-
-      {/* Feature Grid */}
-      <div className="space-y-2 sm:space-y-3">
-
-        {/* Section: Answering Questions */}
-        <p className="text-[10px] sm:text-sm font-semibold tracking-widest uppercase text-[#672DB7] px-1">How It Works</p>
-        <div className="grid grid-cols-3 gap-2 sm:gap-2.5">
-          <FeatureCard
-            icon={
-              <svg className="w-5 h-5 text-[#672DB7]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-              </svg>
-            }
-            title="1–5 Answers"
-            description="Answer questions on a 1 to 5 scale"
-          />
-          <FeatureCard
-            icon={
-              <svg className="w-5 h-5 text-[#672DB7]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
-              </svg>
-            }
-            title="My Ideal Match"
-            description="Answer for yourself and what you want in a match"
-          />
-          <FeatureCard
-            icon={
-              <svg className="w-5 h-5 text-[#672DB7]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 4h13M3 8h9m-9 4h6m4 0l4-4m0 0l4 4m-4-4v12" />
-              </svg>
-            }
-            title="Importance"
-            description="Rate how much each question matters to you"
-          />
-        </div>
-
-        {/* Section: Controls */}
-        <p className="text-[10px] sm:text-sm font-semibold tracking-widest uppercase text-[#672DB7] px-1 pt-1">Question Controls</p>
-        <div className="grid grid-cols-3 gap-2 sm:gap-2.5">
-          <FeatureCard
-            icon={<ToggleIcon on color="#672DB7" />}
-            title="Open to All"
-            description="You're open to any answer for this question"
-          />
-          <FeatureCard
-            icon={<ToggleIcon on color="#000" />}
-            title="Required"
-            description="Others must answer this question to match with you"
-          />
-          <FeatureCard
-            icon={<ToggleIcon on color="#000" />}
-            title="Share Answer"
-            description="Your answer will be visible to other users"
-          />
-        </div>
-
-        {/* Section: Compatibility */}
-        <p className="text-[10px] sm:text-sm font-semibold tracking-widest uppercase text-[#672DB7] px-1 pt-1">Compatibility</p>
-        <div className="grid grid-cols-3 gap-2 sm:gap-2.5">
-          <FeatureCard
-            icon={<ScoreRing pct={87} />}
-            title="Overall"
-            description="Mutual compatibility between you and your match"
-          />
-          <FeatureCard
-            icon={<ScoreRing pct={92} />}
-            title="My preferences"
-            description="How well they fit what you're looking for"
-          />
-          <FeatureCard
-            icon={<ScoreRing pct={83} />}
-            title="Their preferences"
-            description="How well you fit what they're looking for"
-          />
-        </div>
-
+        <ul className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3">
+          {FEATURES.map(({ title, description, icon }, index) => (
+            <li
+              key={title}
+              className="intro-card rounded-2xl border border-purple-100 bg-white p-4 shadow-[0_4px_16px_-8px_rgba(103,45,183,0.25)] transition-colors hover:border-purple-300 sm:p-5"
+              style={{ animationDelay: `${index * 60}ms` }}
+            >
+              <span className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-purple-600 to-purple-900 text-white shadow-[0_4px_10px_-2px_rgba(124,58,237,0.5)] sm:mb-4">
+                <svg className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24" aria-hidden="true">
+                  {icon}
+                </svg>
+              </span>
+              <h2 className="text-sm font-bold leading-tight text-gray-950 sm:text-base">{title}</h2>
+              <p className="mt-1.5 text-xs leading-relaxed text-gray-600 sm:text-sm">{description}</p>
+            </li>
+          ))}
+        </ul>
       </div>
-
-      </div>{/* end centered content */}
     </OnboardingShell>
-  );
-}
-
-/* ── Subcomponents ── */
-
-function FeatureCard({ icon, title, description }: { icon: React.ReactNode; title: string; description: string }) {
-  return (
-    <div className="bg-[#F8F8F8] rounded-2xl p-2.5 sm:p-4 flex flex-col items-start min-h-[104px] sm:min-h-[150px]">
-      <div className="mb-2 origin-left scale-75 sm:mb-3 sm:scale-100">{icon}</div>
-      <h3 className="text-[11px] sm:text-base font-bold text-gray-900 leading-tight mb-1">{title}</h3>
-      <p className="text-[9px] leading-[1.35] sm:text-sm sm:leading-relaxed text-gray-500">{description}</p>
-    </div>
-  );
-}
-
-function ToggleIcon({ on, color }: { on: boolean; color: string }) {
-  return (
-    <div className="w-11 h-6 rounded-full relative" style={{ backgroundColor: on ? color : '#ADADAD' }}>
-      <div
-        className="absolute top-0.5 w-5 h-5 rounded-full bg-white shadow-sm"
-        style={{ left: on ? '22px' : '2px' }}
-      />
-    </div>
-  );
-}
-
-function ScoreRing({ pct }: { pct: number }) {
-  const offset = 100 - pct;
-  return (
-    <div className="relative w-10 h-10">
-      <svg className="w-full h-full -rotate-90" viewBox="0 0 36 36">
-        <circle cx="18" cy="18" r="15.9" fill="none" stroke="#E5E7EB" strokeWidth="2.5" />
-        <circle cx="18" cy="18" r="15.9" fill="none" stroke="#672DB7" strokeWidth="2.5" strokeDasharray="100" strokeDashoffset={offset} strokeLinecap="round" />
-      </svg>
-      <div className="absolute inset-0 flex items-center justify-center">
-        <span className="text-[9px] font-black text-[#672DB7]">{pct}%</span>
-      </div>
-    </div>
   );
 }

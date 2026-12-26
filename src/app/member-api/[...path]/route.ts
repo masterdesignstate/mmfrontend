@@ -5,7 +5,7 @@ const memberEndpoints: Record<string, string[]> = {
   POST: [
     'auth/login', 'auth/logout', 'auth/signup', 'auth/verify-email',
     'auth/impostor-login', 'auth/impostor-exit', 'saved-result-filters',
-    'results/toggle_tag', 'results/send_note',
+    'results/toggle_tag', 'results/send_note', 'results/claim_match_celebration',
   ],
   PUT: ['users/results_filters', 'users/excluded_search_preference'],
 };

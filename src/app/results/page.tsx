@@ -453,7 +453,6 @@ function ResultsPageContent() {
     matchedUserName: string;
     matchedUserPhoto: string;
   } | null>(null);
-  const [celebratedMatches, setCelebratedMatches] = useState<Set<string>>(new Set());
   const [showNotePopup, setShowNotePopup] = useState(false);
   const [noteText, setNoteText] = useState('');
   const noteOverLimit = isOverLimit(noteText, MAX_LIKE_NOTE_CHARS);
@@ -877,24 +876,6 @@ function ResultsPageContent() {
     fetchCurrentUser();
   }, []);
 
-  // Load celebrated matches from localStorage on mount
-  useEffect(() => {
-    const currentUserId = localStorage.getItem('user_id');
-    if (currentUserId) {
-      const celebratedMatchesKey = `celebrated_matches_${currentUserId}`;
-      const celebratedMatchesStr = localStorage.getItem(celebratedMatchesKey);
-      if (celebratedMatchesStr) {
-        try {
-          const matchesArray = JSON.parse(celebratedMatchesStr) as string[];
-          const matches = new Set<string>(matchesArray);
-          setCelebratedMatches(matches);
-        } catch (error) {
-          console.error('Error parsing celebrated matches from localStorage:', error);
-        }
-      }
-    }
-  }, []);
-
   useEffect(() => {
     if (hasMountedRef.current) return;
     hasMountedRef.current = true;
@@ -1176,120 +1157,24 @@ function ResultsPageContent() {
     return false;
   };
 
-  // Helper function to create a consistent match key from two user IDs
-  const getMatchKey = (userId1: string, userId2: string): string => {
-    // Sort IDs to ensure consistent key regardless of order
-    const sorted = [userId1, userId2].sort();
-    return `${sorted[0]}_${sorted[1]}`;
+  // Show the pop-up for a match the server says this member hasn't been shown yet.
+  const celebrateUnseenMatch = async (currentUserId: string, matchedUserId?: string) => {
+    const match = await apiService.claimMatchCelebration(currentUserId, matchedUserId);
+    if (!match) return;
+    setMatchCelebrationData({
+      matchedUserId: match.id,
+      matchedUserName: match.name,
+      matchedUserPhoto: match.profile_photo || DEFAULT_AVATAR,
+    });
+    setShowMatchCelebration(true);
   };
 
-  // Check for matches on page load and show celebrations for uncelebrated matches
   const checkForMatchesOnLoad = async () => {
-    if (isCheckingMatchesRef.current) return;
-    isCheckingMatchesRef.current = true;
-
     const currentUserId = localStorage.getItem('user_id');
-    if (!currentUserId) {
-      isCheckingMatchesRef.current = false;
-      return;
-    }
-
-    timingLog('checkForMatchesOnLoad start');
-
-    try {
-      // Get all users I've liked
-      const myLikesResponse = await fetch(
-        `${getApiUrl(API_ENDPOINTS.USER_RESULTS)}/by_tag/?tag=like&user_id=${currentUserId}`,
-        { headers: { 'Content-Type': 'application/json' } }
-      );
-
-      if (!myLikesResponse.ok) return;
-
-      const myLikes = await myLikesResponse.json();
-      
-      // Get celebrated matches from localStorage (stored as match pairs)
-      const celebratedMatchesKey = `celebrated_matches_${currentUserId}`;
-      const celebratedMatchesStr = localStorage.getItem(celebratedMatchesKey);
-      let celebratedMatches = new Set<string>();
-      
-      if (celebratedMatchesStr) {
-        try {
-          const parsed = JSON.parse(celebratedMatchesStr) as string[];
-          celebratedMatches = new Set(parsed);
-        } catch (error) {
-          console.error('Error parsing celebrated matches from localStorage:', error);
-          // If parsing fails, clear the corrupted data
-          localStorage.removeItem(celebratedMatchesKey);
-        }
-      }
-      
-      // Check each user I've liked to see if they've liked me back
-      for (const like of myLikes) {
-        const matchedUserId = like.result_user?.id || like.result_user_id;
-        if (!matchedUserId) continue;
-
-        // Create match key for this pair
-        const matchKey = getMatchKey(currentUserId, matchedUserId);
-        // Skip if already celebrated
-        if (celebratedMatches.has(matchKey)) {
-          // Verify the match still exists - if not, remove from celebrated list
-          const theirTagsResponse = await fetch(
-            `${getApiUrl(API_ENDPOINTS.USER_RESULTS)}/user_tags/?user_id=${matchedUserId}&result_user_id=${currentUserId}`,
-            { headers: { 'Content-Type': 'application/json' } }
-          );
-
-          if (theirTagsResponse.ok) {
-            const theirData = await theirTagsResponse.json();
-            const theirNormalizedTags = (theirData.tags || []).map((tag: string) => tag.toLowerCase());
-            
-            if (!theirNormalizedTags.includes('like')) {
-              celebratedMatches.delete(matchKey);
-              localStorage.setItem(celebratedMatchesKey, JSON.stringify(Array.from(celebratedMatches)));
-            }
-          }
-          continue;
-        }
-
-        // Check if they've liked me back
-        const theirTagsResponse = await fetch(
-          `${getApiUrl(API_ENDPOINTS.USER_RESULTS)}/user_tags/?user_id=${matchedUserId}&result_user_id=${currentUserId}`,
-          { headers: { 'Content-Type': 'application/json' } }
-        );
-
-        if (theirTagsResponse.ok) {
-          const theirData = await theirTagsResponse.json();
-          const theirNormalizedTags = (theirData.tags || []).map((tag: string) => tag.toLowerCase());
-          
-          if (theirNormalizedTags.includes('like')) {
-            timingLog('new match found', { matchedUserId, matchKey });
-            const matchedUser = like.result_user || { 
-              id: matchedUserId,
-              first_name: like.result_user?.first_name || 'Someone',
-              username: like.result_user?.username || 'someone',
-              profile_photo: like.result_user?.profile_photo || DEFAULT_AVATAR
-            };
-
-            setMatchCelebrationData({
-              matchedUserId: matchedUserId,
-              matchedUserName: matchedUser.first_name || matchedUser.username,
-              matchedUserPhoto: matchedUser.profile_photo || DEFAULT_AVATAR,
-            });
-            setShowMatchCelebration(true);
-            
-            // Mark as celebrated using match key
-            celebratedMatches.add(matchKey);
-            localStorage.setItem(celebratedMatchesKey, JSON.stringify(Array.from(celebratedMatches)));
-            
-            // Only show one celebration at a time
-            break;
-          }
-        }
-      }
-    } catch (error) {
-      console.error('Error checking for matches on load:', error);
-    } finally {
-      isCheckingMatchesRef.current = false;
-    }
+    if (!currentUserId || isCheckingMatchesRef.current) return;
+    isCheckingMatchesRef.current = true;
+    await celebrateUnseenMatch(currentUserId);
+    isCheckingMatchesRef.current = false;
   };
 
   // Handle sending like with optional note
@@ -1367,32 +1252,7 @@ function ResultsPageContent() {
 
       if (nowMatched) {
         posthog.capture('match_created', { matched_user_id: profileId });
-      }
-
-      // Trigger celebration if it's a new match and hasn't been celebrated yet
-      if (nowMatched) {
-        // Check localStorage to see if already celebrated
-        const celebratedMatchesKey = `celebrated_matches_${currentUserId}`;
-        const existingMatches = localStorage.getItem(celebratedMatchesKey);
-        const matchesSet = existingMatches ? new Set(JSON.parse(existingMatches)) : new Set();
-        
-        // Use match key (sorted pair) instead of just profileId
-        const matchKey = getMatchKey(currentUserId, profileId);
-        
-        if (!matchesSet.has(matchKey)) {
-          // It's a new match! Show celebration
-        setMatchCelebrationData({
-          matchedUserId: profileId,
-          matchedUserName: profile.user.first_name || profile.user.username,
-          matchedUserPhoto: profile.user.profile_photo || DEFAULT_AVATAR,
-        });
-        setShowMatchCelebration(true);
-          
-          // Update both state and localStorage using match key
-        setCelebratedMatches(prev => new Set(prev).add(matchKey));
-          matchesSet.add(matchKey);
-          localStorage.setItem(celebratedMatchesKey, JSON.stringify(Array.from(matchesSet)));
-        }
+        await celebrateUnseenMatch(currentUserId, profileId);
       }
 
       // Refresh tags from server to stay in sync
@@ -1487,19 +1347,6 @@ function ResultsPageContent() {
           setProfiles(prev => prev.map(p =>
             p.id === profileId ? { ...p, isMatched: stillMatched } : p
           ));
-
-          // Reset celebration flag when unmatching to allow re-celebration
-          const matchKey = getMatchKey(currentUserId, profileId);
-          if (!stillMatched && celebratedMatches.has(matchKey)) {
-            setCelebratedMatches(prev => {
-              const newSet = new Set(prev);
-              newSet.delete(matchKey);
-              // Also update localStorage
-              const celebratedMatchesKey = `celebrated_matches_${currentUserId}`;
-              localStorage.setItem(celebratedMatchesKey, JSON.stringify(Array.from(newSet)));
-              return newSet;
-            });
-          }
           break;
         case 'add_approve':
           // Remove hide tag if present before adding approve
@@ -2473,7 +2320,7 @@ function ResultsPageContent() {
                     <InfoTip label="About compatibility types">
                       <div className="space-y-2">
                         <div>
-                          <span className="font-semibold">Overall (default):</span> The combined score of both compatibilities
+                          <span className="font-semibold">Overall (default):</span> The combined percentage of both compatibilities
                         </div>
                         <div>
                           <span className="font-semibold">My Preferences:</span> How well they match what you&apos;re looking for
@@ -2484,7 +2331,7 @@ function ResultsPageContent() {
                       </div>
                     </InfoTip>
                   </div>
-                  <p id="compatibility-display-label" className="mb-2 text-xs font-medium text-gray-600">Score shown on Results cards</p>
+                  <p id="compatibility-display-label" className="mb-2 text-xs font-medium text-gray-600">Percentage shown on Results cards</p>
                   <div role="group" aria-labelledby="compatibility-display-label" className="grid grid-cols-[0.7fr_1fr_1.15fr] items-stretch bg-white rounded-lg p-1.5 ring-1 ring-purple-200 w-full">
                     <button
                       type="button"

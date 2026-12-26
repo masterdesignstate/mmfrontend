@@ -165,7 +165,7 @@ export default function ExcludedQuestionsSection({ rows, loaded, error, drafts, 
       {active.length > 0 && <button type="button" className="cursor-pointer text-sm font-semibold text-purple-800"
         onClick={() => { takeOff(shownIds); close(); }}>Clear</button>}
     </div>
-    <p className="mb-4 mt-0.5 text-sm text-gray-600">Choose a question and set the answers you’re looking for.</p>
+    <p className="mb-4 mt-0.5 text-sm text-gray-600">Add questions here for easy access to your answers.</p>
     {error ? <p role="alert">{error}</p> : loaded && <>
       {active.length > 0 && <div className="mb-3 flex flex-col gap-2">
         {active.map(q => <QuestionChip key={q.id} question={q} label={chipLabel(q, rows)} open={openId === q.id}

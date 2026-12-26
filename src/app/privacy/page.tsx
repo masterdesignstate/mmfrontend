@@ -45,7 +45,7 @@ export default function PrivacyPage() {
 
       <main className="mx-auto max-w-4xl px-4 py-10">
         <h1 className="text-3xl font-bold text-gray-900">Privacy Policy</h1>
-        <p className="mt-2 text-sm text-gray-500">Last updated: August 1, 2026</p>
+        <p className="mt-2 text-sm text-gray-500">Last updated: December 25, 2026</p>
         <p className="mt-6 text-gray-700 leading-7">
           This policy explains what CompatibleFirst collects, why we use it, and the choices available to you.
         </p>
@@ -63,8 +63,8 @@ export default function PrivacyPage() {
           <h2 className="text-xl font-semibold text-gray-900">7. Contact</h2>
           <p className="mt-3 text-gray-700">
             Questions or privacy requests can be sent to{' '}
-            <a className="font-medium text-[#672DB7] hover:underline" href="mailto:hello@matchmatical.com">
-              hello@matchmatical.com
+            <a className="font-medium text-[#672DB7] hover:underline" href="mailto:admin@compatiblefirst.com">
+              admin@compatiblefirst.com
             </a>.
           </p>
         </section>
