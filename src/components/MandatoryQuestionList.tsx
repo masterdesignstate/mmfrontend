@@ -2,7 +2,7 @@ import Link from 'next/link';
 
 export interface MandatoryQuestionRow {
   number: number;
-  prompt: string;
+  label: string;
   answered?: boolean;
   count?: number;
   href?: string;
@@ -26,7 +26,7 @@ export default function MandatoryQuestionList({ rows, showCounts = true }: { row
     <section aria-label="Mandatory questions">
       {showCounts && <div className="mb-2 flex justify-end pr-2.5 text-xs font-medium text-black sm:pr-4 sm:text-sm">Times Answered</div>}
       <ol className="space-y-2">
-        {rows.map(({ number, prompt, answered, count, href }) => {
+        {rows.map(({ number, label, answered, count, href }) => {
           const classes = `flex items-center justify-between gap-2 rounded-lg border px-2.5 py-3 sm:gap-3 sm:px-4 sm:py-4 ${
             answered ? 'border-[#672DB7] bg-purple-50' : 'border-gray-200 bg-white'
           }`;
@@ -35,7 +35,7 @@ export default function MandatoryQuestionList({ rows, showCounts = true }: { row
               <div className="flex min-w-0 items-start">
                 <span className="mr-1.5 shrink-0 text-xs text-gray-500 sm:mr-3 sm:text-sm">{number}.</span>
                 <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
-                  <span className="text-sm text-gray-900 sm:text-base">{prompt}</span>
+                  <span className="text-sm text-gray-900 sm:text-base">{label}</span>
                   {answered && <span className="text-xs text-[#672DB7] sm:text-sm">✓ Answered</span>}
                 </div>
               </div>

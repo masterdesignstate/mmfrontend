@@ -5,7 +5,7 @@ export const dynamic = 'force-dynamic';
 import React, { useState, useEffect, useLayoutEffect, useCallback, useRef } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { getApiUrl, API_ENDPOINTS, API_BASE_URL } from '@/config/api';
-import { compareOnboardingOrder, MANDATORY_QUESTION_PROMPTS } from '@/constants/mandatoryQuestions';
+import { compareOnboardingOrder, MANDATORY_QUESTION_PROMPTS, MANDATORY_QUESTION_TITLES } from '@/constants/mandatoryQuestions';
 import MandatoryQuestionList, { QuestionAnswerCount, type MandatoryQuestionRow } from '@/components/MandatoryQuestionList';
 import HamburgerMenu from '@/components/HamburgerMenu';
 import NavLogo from '@/components/NavLogo';
@@ -282,7 +282,7 @@ function QuestionsPageContent() {
       if (!Number.isInteger(number) || rows.has(number)) continue;
       rows.set(number, {
         number,
-        prompt: MANDATORY_QUESTION_PROMPTS[number] ?? (question.group_name_text || question.text),
+        label: MANDATORY_QUESTION_TITLES[number] ?? (question.group_name_text || question.text),
         answered: answered.has(number) || question.is_answered,
         count: answerCounts[number],
         href: `/questions/${number}`,

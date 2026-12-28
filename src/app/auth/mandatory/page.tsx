@@ -8,7 +8,7 @@ import MandatoryQuestionList from '@/components/MandatoryQuestionList';
 import { OnboardingLogout } from '@/components/LiveQuestionEditor';
 import { useQuestionMetadata } from '@/hooks/useQuestionMetadata';
 import { useAnsweredQuestions } from '@/hooks/useAnsweredQuestions';
-import { compareOnboardingOrder, MANDATORY_QUESTION_PROMPTS } from '@/constants/mandatoryQuestions';
+import { compareOnboardingOrder, MANDATORY_QUESTION_TITLES } from '@/constants/mandatoryQuestions';
 
 export default function MandatoryPage() {
   const router = useRouter();
@@ -34,7 +34,7 @@ export default function MandatoryPage() {
     }
   }, [router]);
   const rows = [...mandatoryQuestionNumbers].sort(compareOnboardingOrder).map(number => ({
-    number, prompt: MANDATORY_QUESTION_PROMPTS[number],
+    number, label: MANDATORY_QUESTION_TITLES[number],
     answered: answeredQuestionNumbers.includes(number),
     href: '/auth/question/' + number,
   }));

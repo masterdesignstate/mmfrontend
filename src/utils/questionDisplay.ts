@@ -94,8 +94,8 @@ export const getQuestionTitle = (
 
   if (isGrouped(question)) {
     return (
-      question?.group_name?.trim() ||
       MANDATORY_QUESTION_TITLES[number] ||
+      question?.group_name?.trim() ||
       question?.question_name?.trim() ||
       ''
     );

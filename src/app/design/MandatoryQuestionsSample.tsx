@@ -89,7 +89,7 @@ function CardsLayout({ ethnicityAnswered = false }: { ethnicityAnswered?: boolea
   return (
     <MandatoryQuestionList rows={ONBOARDING_STEPS.map(step => ({
       number: step.number,
-      prompt: step.prompt,
+      label: step.label,
       answered: step.number === ETHNICITY && ethnicityAnswered,
       count: answerCounts[step.number],
       href: step.number === ETHNICITY ? ETHNICITY_STEPS : undefined,

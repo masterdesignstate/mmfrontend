@@ -93,7 +93,7 @@ const FREQUENCY_LABELS: AnswerValueLabel[] = [
 
 export interface OnboardingStep {
   number: number;
-  /** Title shown as "8. Alcohol". */
+  /** Label shown on question cards and as the page title, e.g. "8. Alcohol". */
   label: string;
   /** The question itself, shown under the title. */
   prompt: string;
@@ -122,13 +122,13 @@ const questionRoute = (questionNumber: number) => `/auth/question/${questionNumb
 export const ONBOARDING_STEPS: OnboardingStep[] = [
   {
     number: RELATIONSHIP,
-    label: 'Relationship',
+    label: 'Relationships',
     prompt: 'What relationship are you looking for?',
     route: '/auth/relationship',
   },
   {
     number: FEMALE,
-    label: 'Female',
+    label: 'Female gender',
     prompt: 'How strongly do you identify as a female?',
     route: questionRoute(FEMALE),
     question: {
@@ -138,7 +138,7 @@ export const ONBOARDING_STEPS: OnboardingStep[] = [
   },
   {
     number: MALE,
-    label: 'Male',
+    label: 'Male gender',
     prompt: 'How strongly do you identify as a male?',
     route: questionRoute(MALE),
     question: {
@@ -232,7 +232,7 @@ export const ONBOARDING_STEPS: OnboardingStep[] = [
   },
   {
     number: POLITICS,
-    label: 'Politics',
+    label: 'Political engagement',
     prompt: 'How important is politics in your life?',
     route: questionRoute(POLITICS),
     question: {
@@ -248,13 +248,13 @@ export const ONBOARDING_STEPS: OnboardingStep[] = [
   },
   {
     number: IDEOLOGY,
-    label: 'Ideology',
+    label: 'Political ideology',
     prompt: 'What ideology do you identify with?',
     route: '/auth/ideology',
   },
   {
     number: WANT_KIDS,
-    label: 'Want Kids',
+    label: 'Wanting children',
     prompt: 'Do you want kids?',
     route: questionRoute(WANT_KIDS),
     question: {
@@ -264,7 +264,7 @@ export const ONBOARDING_STEPS: OnboardingStep[] = [
   },
   {
     number: HAVE_KIDS,
-    label: 'Have Kids',
+    label: 'Having children',
     prompt: 'Do you have kids?',
     route: questionRoute(HAVE_KIDS),
     // Yes/no: only the two ends are selectable, and the old Kids page started on "HAVE".

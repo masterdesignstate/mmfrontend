@@ -58,7 +58,7 @@ import {
   VAPE,
   WANT_KIDS,
   WANT_KIDS_ANSWER_LABELS,
-  MANDATORY_QUESTION_PROMPTS,
+  MANDATORY_QUESTION_TITLES,
 } from '@/constants/mandatoryQuestions';
 import { getQuestionOptionIcon } from '@/constants/questionIcons';
 import { getQuestionHeading, getQuestionSubtitle } from '@/utils/questionDisplay';
@@ -1610,7 +1610,7 @@ export default function UserProfilePage() {
           if (!grouped[key]) {
             grouped[key] = {
               questions: [],
-              displayName: question.text,
+              displayName: MANDATORY_QUESTION_TITLES[questionNumber] || question.text,
               questionNumber: questionNumber,
               answerCount: 0
             };
@@ -1622,9 +1622,9 @@ export default function UserProfilePage() {
         // Grouped questions - combine by question_number
         const key = `group_${questionNumber}`;
         if (!grouped[key]) {
-          // Use group_name_text if available, otherwise use predefined mapping, otherwise use question text
-          const displayText = firstQuestion.group_name_text ||
-                           MANDATORY_QUESTION_PROMPTS[questionNumber] ||
+          // Mandatory questions show their label; others use the group wording, then the question text
+          const displayText = MANDATORY_QUESTION_TITLES[questionNumber] ||
+                           firstQuestion.group_name_text ||
                            firstQuestion.text;
           grouped[key] = {
             questions: [],
@@ -1858,9 +1858,9 @@ export default function UserProfilePage() {
         }
 
         const key = `pending_${pendingType}_${questionNumber}_${qId}`;
-        const displayName = ['four', 'grouped', 'double', 'triple'].includes(questionType)
-          ? (question.group_name_text || MANDATORY_QUESTION_PROMPTS[questionNumber] || question.text)
-          : question.text;
+        const displayName = MANDATORY_QUESTION_TITLES[questionNumber]
+          || (['four', 'grouped', 'double', 'triple'].includes(questionType) && question.group_name_text)
+          || question.text;
 
         groups.push([key, {
           questions: [],

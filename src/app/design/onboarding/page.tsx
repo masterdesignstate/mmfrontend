@@ -6,7 +6,7 @@ import OnboardingShell from '@/components/OnboardingShell';
 import MandatoryQuestionList from '@/components/MandatoryQuestionList';
 import LiveQuestionEditor from '@/components/LiveQuestionEditor';
 import {
-  MANDATORY_QUESTION_PROMPTS, ONBOARDING_STEPS, isMandatoryQuestionNumber,
+  ONBOARDING_STEPS, isMandatoryQuestionNumber,
 } from '@/constants/mandatoryQuestions';
 import { clearPlayground, readPlaygroundAnswered } from './playgroundQuestions';
 
@@ -24,7 +24,7 @@ function OnboardingPlayground() {
 
   const rows = ONBOARDING_STEPS.map(step => ({
     number: step.number,
-    prompt: MANDATORY_QUESTION_PROMPTS[step.number],
+    label: step.label,
     answered: answered.includes(step.number),
     href: `/design/onboarding?question=${step.number}`,
   }));
