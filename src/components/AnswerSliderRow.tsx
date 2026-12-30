@@ -35,7 +35,7 @@ const LABEL_CLAMP = `line-clamp-2 ${LABEL_MAX_WIDTH}`;
  *
  * Two captions centred on their own stops touch once each is as wide as the gap between
  * them, so the cap is the smallest gap between captions that are actually showing — not the
- * gap between stops. UNINVOLVED … RADICAL fills all five stops and gets 25%; a question
+ * gap between stops. UNINVOLVED … DEDICATED fills all five stops and gets 25%; a question
  * whose scale only captions its two ends gets the full 45% however many stops sit between.
  */
 const mobileLabelCapStyle = (captionPercents: number[]): React.CSSProperties => {

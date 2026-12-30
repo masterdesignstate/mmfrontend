@@ -141,6 +141,28 @@ export default function OnboardingShell({
   );
 }
 
+/**
+ * The question on an answer page: its number to the left of the wording, and an optional
+ * line of help below. Mandatory and optional questions share it so they read the same.
+ */
+export function QuestionHeading({ number, question, subtext, as: Tag = 'h1' }: {
+  /** Omit on a second question for the same number (the Me half of a one-page question). */
+  number?: number;
+  question: string;
+  subtext?: string;
+  as?: 'h1' | 'h2';
+}) {
+  return (
+    <div className="question-side-in mx-auto mb-3 max-w-[640px] text-center sm:mb-5">
+      <Tag className="break-words text-lg font-semibold leading-snug text-black sm:text-2xl">
+        {number !== undefined && <span>{number}.{' '}</span>}
+        {question}
+      </Tag>
+      {subtext && <p className="mt-1 text-sm text-gray-600 sm:mt-2 sm:text-base">{subtext}</p>}
+    </div>
+  );
+}
+
 /** Shared responsive heading block: step number + question text. */
 export function OnboardingTitle({
   step,

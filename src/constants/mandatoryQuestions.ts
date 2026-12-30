@@ -52,6 +52,20 @@ export const GROUPED_QUESTION_NUMBERS = [ETHNICITY, EDUCATION, DIET, FAITH] as c
 export const GROUPED_MANDATORY_NUMBERS: number[] = [ETHNICITY, EDUCATION, DIET, FAITH, IDEOLOGY];
 
 /**
+ * Yes/no pickers with no slider, for both Me and the ideal match: a tapped option saves 5
+ * and every other option saves 1. Mirrors BINARY_QUESTION_NUMBERS in the backend.
+ */
+export const BINARY_QUESTION_NUMBERS: number[] = [EDUCATION, DIET, FAITH, IDEOLOGY];
+
+/** Shown under the question wherever someone picks from several options. */
+export const PICK_ANY_SUBTEXT = "Answer any that apply, and skip the ones that don't.";
+export const showsPickAnySubtext = (questionNumber: number): boolean =>
+  questionNumber === RELATIONSHIP || GROUPED_MANDATORY_NUMBERS.includes(questionNumber);
+
+/** Placeholder for every note box on an answer. */
+export const NOTE_PLACEHOLDER = 'Add context to your answer (optional)';
+
+/**
  * Mandatory questions rendered as a single unlabelled slider per section — everything
  * except Relationship (four rows) and the grouped pickers.
  */
@@ -71,7 +85,7 @@ export const WANT_KIDS_ANSWER_LABELS: Record<number, string> = {
   2: 'Doubtful',
   3: 'Open',
   4: 'Eventually',
-  5: 'Want',
+  5: 'Certain',
 };
 
 /** The same captions upper-cased, which is how slider scales render them. */
@@ -81,6 +95,19 @@ export const WANT_KIDS_SCALE_CAPTIONS: Record<number, string> = Object.fromEntri
 
 export const WANT_KIDS_LABELS: AnswerValueLabel[] = Object.entries(WANT_KIDS_ANSWER_LABELS).map(
   ([value, label]) => ({ value, answer_text: label.toUpperCase() })
+);
+
+/** Political engagement captions, in one place for the slider, profile and scale lookups. */
+export const POLITICS_ANSWER_LABELS: Record<number, string> = {
+  1: 'Uninvolved',
+  2: 'Interested',
+  3: 'Engaged',
+  4: 'Active',
+  5: 'Dedicated',
+};
+
+export const POLITICS_SCALE_CAPTIONS: Record<number, string> = Object.fromEntries(
+  Object.entries(POLITICS_ANSWER_LABELS).map(([value, label]) => [Number(value), label.toUpperCase()])
 );
 
 const FREQUENCY_LABELS: AnswerValueLabel[] = [
@@ -93,10 +120,12 @@ const FREQUENCY_LABELS: AnswerValueLabel[] = [
 
 export interface OnboardingStep {
   number: number;
-  /** Label shown on question cards and as the page title, e.g. "8. Alcohol". */
+  /** Short label shown on question cards, e.g. "8. Alcohol". */
   label: string;
-  /** The question itself, shown under the title. */
+  /** The question as asked about yourself. */
   prompt: string;
+  /** The ideal match wording, when idealMatchPrompt() can't derive it from `prompt`. */
+  idealPrompt?: string;
   /** Path the step lives at, without the `user_id` query string. */
   route: string;
   /**
@@ -123,13 +152,14 @@ export const ONBOARDING_STEPS: OnboardingStep[] = [
   {
     number: RELATIONSHIP,
     label: 'Relationships',
-    prompt: 'What relationship are you looking for?',
+    prompt: 'What kinds of relationships are you looking for?',
     route: '/auth/relationship',
   },
   {
     number: FEMALE,
     label: 'Female gender',
-    prompt: 'How strongly do you identify as a female?',
+    prompt: 'How much does the female gender reflect your identity?',
+    idealPrompt: 'To what extent would your ideal match identify as female?',
     route: questionRoute(FEMALE),
     question: {
       id: '45e0858e-8870-4378-ac4a-02e1043b5c2e',
@@ -139,7 +169,8 @@ export const ONBOARDING_STEPS: OnboardingStep[] = [
   {
     number: MALE,
     label: 'Male gender',
-    prompt: 'How strongly do you identify as a male?',
+    prompt: 'How much does the male gender reflect your identity?',
+    idealPrompt: 'To what extent would your ideal match identify as male?',
     route: questionRoute(MALE),
     question: {
       id: 'bfc597fe-fa90-46b3-9ac8-e98968b46efa',
@@ -233,17 +264,11 @@ export const ONBOARDING_STEPS: OnboardingStep[] = [
   {
     number: POLITICS,
     label: 'Political engagement',
-    prompt: 'How important is politics in your life?',
+    prompt: 'How politically engaged are you?',
     route: questionRoute(POLITICS),
     question: {
       id: 'dde017cd-7065-4ac0-9413-cac7e155e93e',
-      labels: [
-        { value: '1', answer_text: 'UNINVOLVED' },
-        { value: '2', answer_text: 'OBSERVANT' },
-        { value: '3', answer_text: 'ACTIVE' },
-        { value: '4', answer_text: 'FERVENT' },
-        { value: '5', answer_text: 'RADICAL' },
-      ],
+      labels: Object.entries(POLITICS_SCALE_CAPTIONS).map(([value, answer_text]) => ({ value, answer_text })),
     },
   },
   {
@@ -255,7 +280,7 @@ export const ONBOARDING_STEPS: OnboardingStep[] = [
   {
     number: WANT_KIDS,
     label: 'Wanting children',
-    prompt: 'Do you want kids?',
+    prompt: 'Do you want children?',
     route: questionRoute(WANT_KIDS),
     question: {
       id: 'b3d3b8c8-f1ef-43ce-8e36-1b78b75848c6',

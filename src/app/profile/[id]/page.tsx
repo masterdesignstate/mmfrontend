@@ -54,6 +54,7 @@ import {
   HAVE_KIDS,
   IDEOLOGY,
   POLITICS,
+  POLITICS_ANSWER_LABELS,
   RELIGION,
   VAPE,
   WANT_KIDS,
@@ -966,8 +967,7 @@ export default function UserProfilePage() {
 
     // For politics question
     if (questionNumber === POLITICS) {
-      const politicsLabels = { 1: "Uninvolved", 2: "Observant", 3: "Active", 4: "Fervent", 5: "Radical" };
-      return politicsLabels[answer[answerType] as keyof typeof politicsLabels] || null;
+      return POLITICS_ANSWER_LABELS[answer[answerType] as number] || null;
     }
 
     // For other questions, could extend this function to get labels from question.answers field
@@ -1135,14 +1135,8 @@ export default function UserProfilePage() {
     // Politics icon
     const politicsValue = getAnswerValue(POLITICS);
     if (politicsValue) {
-      const politicsLabels = {
-        1: 'Uninvolved',
-        2: 'Observant',
-        3: 'Active',
-        4: 'Fervent',
-        5: 'Radical'
-      };
-      const label = politicsLabels[politicsValue as keyof typeof politicsLabels];
+      const politicsLabels = POLITICS_ANSWER_LABELS;
+      const label = politicsLabels[politicsValue as number];
       if (label) {
         icons.push({
         questionNumber: POLITICS,

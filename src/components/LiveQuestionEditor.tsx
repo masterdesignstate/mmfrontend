@@ -8,12 +8,13 @@ import { showAnswerToast } from '@/components/AnswerToast';
 import { markQuestionAnswered, unmarkQuestionAnswered } from '@/utils/optimisticAnswers';
 import { LOG_OUT_ERROR, logOut } from '@/utils/logOut';
 import {
-  DIET, FIRST_OPTIONAL_QUESTION_NUMBER, MANDATORY_QUESTION_PROMPTS, MANDATORY_QUESTION_TITLES, RELATIONSHIP,
+  BINARY_QUESTION_NUMBERS, DIET, FIRST_OPTIONAL_QUESTION_NUMBER, PICK_ANY_SUBTEXT, RELATIONSHIP,
+  getOnboardingStep, showsPickAnySubtext,
 } from '@/constants/mandatoryQuestions';
 import { ImportanceBlock, NoteField } from '@/app/design/EthnicitySample';
 import animations from '@/app/design/ethnicityAnimations.module.css';
 import { idealMatchPrompt } from '@/utils/questionDisplay';
-import OnboardingShell, { OnboardingTitle } from './OnboardingShell';
+import OnboardingShell, { QuestionHeading } from './OnboardingShell';
 import InfoTip from './InfoTip';
 import AnswerSliderRow, { ANSWER_SLIDER_ROW_WIDTH } from './AnswerSliderRow';
 import MatchRangeSlider, { fullRange, questionLabels } from './MatchRangeSlider';
@@ -57,7 +58,7 @@ function SettingSwitch({ label, help, checked, onChange }: {
   return <div className="flex items-center justify-between gap-4 px-4 py-3">
     <span className="flex min-w-0 items-center gap-2">
       <span className="text-sm font-medium text-gray-900">{label}</span>
-      <InfoTip label={`About ${label}`}>{help}</InfoTip>
+      <InfoTip label={`About ${label}`} openOnHover placement="top">{help}</InfoTip>
     </span>
     <button type="button" role="switch" aria-checked={checked} aria-label={label} onClick={() => onChange(!checked)}
       className="relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-300"
@@ -99,6 +100,20 @@ function SliderDrawer<T extends { id: string }>({ open, question, children }: {
   );
 }
 
+/** Neutral placeholder while a question loads, so no step's wording shows before its turn. */
+function QuestionSkeleton() {
+  return <div role="status" aria-label="Loading question" className="animate-pulse">
+    <div className="mx-auto mb-8 h-7 w-3/4 max-w-[420px] rounded-full bg-gray-100" />
+    <div className={`h-5 rounded-full bg-gray-100 ${ANSWER_SLIDER_ROW_WIDTH}`} />
+  </div>;
+}
+
+const middleStop = (q: EditorQuestion) => q.stops[Math.floor(q.stops.length / 2)];
+
+/**
+ * Answers one question. Mandatory questions take three steps: ideal match, me, importance.
+ * Optional ones show the same three on a single page.
+ */
 export default function LiveQuestionEditor({ number, onboarding = false, preview = false, onClose, onSaved }: {
   number: number; onboarding?: boolean; preview?: boolean; onClose: () => void; onSaved: () => void;
 }) {
@@ -144,6 +159,7 @@ export default function LiveQuestionEditor({ number, onboarding = false, preview
   }, [number, onboarding, preview, attempt]);
 
   function change(next: Draft) {
+    setError('');
     setDraft(next);
     if (storage) {
       try { (storage.session ? sessionStorage : localStorage).setItem(storage.key, JSON.stringify(next)); }
@@ -152,21 +168,23 @@ export default function LiveQuestionEditor({ number, onboarding = false, preview
   }
   const items = rows.map(q => ({ ...q, ...draft.edits[q.id] }));
   const relationship = number === RELATIONSHIP;
+  const binary = BINARY_QUESTION_NUMBERS.includes(number);
+  const optional = number >= FIRST_OPTIONAL_QUESTION_NUMBER;
+  const singlePage = optional && items.length <= 1;
   const phases: Phase[] = [];
-  if (!relationship && items.some(q => !q.skipMatch)) phases.push('span');
-  if (items.some(q => !q.skipMe) || relationship) phases.push('me');
+  if (!singlePage && !relationship && items.some(q => !q.skipMatch)) phases.push('span');
+  if (!singlePage && (items.some(q => !q.skipMe) || relationship)) phases.push('me');
   phases.push('importance');
   const phase = phases[Math.min(draft.index, phases.length - 1)];
   const eligible = items.filter(q => phase === 'span' ? !q.skipMatch : phase === 'me' ? relationship || !q.skipMe : true);
   const chips = items.length > 1;
   const selected = chips ? eligible.find(q => q.id === draft.focus) : eligible[0];
-  const title = MANDATORY_QUESTION_TITLES[number] || rows[0]?.group || rows[0]?.text;
   const ref = items.find(q => q.me !== null) || items[0];
   const update = (id: string, fields: EditorEdit, focus = draft.focus) =>
     change({ ...draft, focus, edits: { ...draft.edits, [id]: { ...draft.edits[id], ...fields } } });
   const patchSelected = (fields: EditorEdit) => {
     const edits = { ...draft.edits };
-    for (const q of items.filter(q => q.me !== null || q.span !== null)) edits[q.id] = { ...edits[q.id], ...fields };
+    for (const q of items.filter(q => singlePage || q.me !== null || q.span !== null)) edits[q.id] = { ...edits[q.id], ...fields };
     change({ ...draft, edits });
   };
   const navigate = (index: number) => change({ ...draft, index, focus: '' });
@@ -175,10 +193,29 @@ export default function LiveQuestionEditor({ number, onboarding = false, preview
     const [min, max] = fullRange(q);
     return q.span[0] !== min || q.span[1] !== max;
   };
-  const showClear = Boolean(chips && selected && phase !== 'importance' && (
-    phase === 'span' ? eligible.some(narrowed) : eligible.some(q => q.me !== null)
-  ));
+  // Yes/no options. An older in-between answer reads as whichever end it is closer to, and an
+  // ideal match left open to all reads as not picked.
+  const picked = (q: (typeof items)[number]) =>
+    phase === 'span' ? Boolean(q.span && q.span[0] >= 3) : q.me !== null && q.me >= 3;
+  /** Tapping any option settles the whole step: every option is saved as 5 or 1. */
+  const pick = (isPicked: (q: (typeof items)[number]) => boolean) => {
+    const edits = { ...draft.edits };
+    for (const q of eligible) {
+      const value = isPicked(q) ? q.stops[q.stops.length - 1] : q.stops[0];
+      edits[q.id] = { ...edits[q.id], ...(phase === 'span' ? { span: [value, value] } : { me: value }) };
+    }
+    change({ ...draft, edits });
+  };
+  const showClear = binary
+    ? phase !== 'importance' && eligible.some(picked)
+    : Boolean(chips && selected && phase !== 'importance' && (
+      phase === 'span' ? eligible.some(narrowed) : eligible.some(q => q.me !== null)
+    ));
   const clearAll = () => {
+    if (binary) {
+      pick(() => false);
+      return;
+    }
     const edits = { ...draft.edits };
     for (const q of eligible) {
       if (phase === 'span') {
@@ -192,13 +229,14 @@ export default function LiveQuestionEditor({ number, onboarding = false, preview
   const next = () => {
     setError('');
     if (phase !== 'importance') {
-      if (chips && !eligible.some(q => q[phase] !== null)) {
+      const untouched = eligible.every(q => q[phase] !== null && draft.edits[q.id]?.[phase] === undefined);
+      if (binary ? !untouched && !eligible.some(picked) : chips && !eligible.some(q => q[phase] !== null)) {
         setError('Choose at least one option to continue.');
         return;
       }
       const edits = { ...draft.edits };
       if (!chips && selected && selected[phase] === null) {
-        edits[selected.id] = { ...edits[selected.id], [phase]: phase === 'span' ? fullRange(selected) : selected.stops[Math.floor(selected.stops.length / 2)] };
+        edits[selected.id] = { ...edits[selected.id], [phase]: phase === 'span' ? fullRange(selected) : middleStop(selected) };
       }
       change({ index: draft.index + 1, focus: '', edits });
       return;
@@ -206,6 +244,13 @@ export default function LiveQuestionEditor({ number, onboarding = false, preview
     if (savedRef.current) return;
     savedRef.current = true;
     const edits = Object.fromEntries(Object.entries(draft.edits).filter(([id]) => rows.some(q => q.id === id)));
+    if (singlePage) {
+      // Sliders left where they started are still answers: open to all, and the middle for Me.
+      for (const q of items) {
+        if (q.span === null && !q.skipMatch) edits[q.id] = { ...edits[q.id], span: fullRange(q) };
+        if (q.me === null && !q.skipMe) edits[q.id] = { importance: q.importance, ...edits[q.id], me: middleStop(q) };
+      }
+    }
     for (const q of items) {
       if (q.me !== null && rows.find(old => old.id === q.id)?.me === null)
         edits[q.id] = { importance: ref.importance, ...edits[q.id] };
@@ -236,35 +281,47 @@ export default function LiveQuestionEditor({ number, onboarding = false, preview
       showAnswerToast("Couldn't save");
     });
   };
-  // Optional questions are often named by their own text; don't print it twice.
-  const ownText = rows[0]?.text?.trim() || '';
-  const stepName = MANDATORY_QUESTION_TITLES[number] || (title && title.trim() !== ownText ? title : `Question ${number}`);
-  const canonical = MANDATORY_QUESTION_PROMPTS[number] || '';
-  const groupQuestion = canonical && !items.some(q => q.text === canonical) ? canonical : '';
-  const spoken = groupQuestion || selected?.text || '';
-  const heading = phase === 'importance'
-    ? 'How important is this to you?'
-    : chips
-      ? (spoken ? (phase === 'span' ? idealMatchPrompt(spoken) : spoken) : '')
-      : (phase === 'span' ? idealMatchPrompt(rows[0]?.text || '') : rows[0]?.text || '');
+  const step = getOnboardingStep(number);
+  const meQuestion = step?.prompt || (chips && rows[0]?.group) || rows[0]?.text || '';
+  const matchQuestion = step?.idealPrompt || idealMatchPrompt(meQuestion);
+  const importanceQuestion = 'How important is this to you?';
+  const only = items[0];
+  const meSlider = (q: (typeof items)[number]) =>
+    <AnswerSliderRow hideRowLabel label={q.text} labels={questionLabels(q)} value={q.me ?? middleStop(q)} onChange={me => update(q.id, { me })} />;
+  const matchSlider = (q: (typeof items)[number]) =>
+    <MatchRangeSlider question={q} span={q.span || fullRange(q)} onChange={span => update(q.id, { span })} />;
   return <OnboardingShell headerBrand={<b>Compatible<span className="text-[#672DB7]">First</span></b>}
     headerAction={onboarding && !preview && <OnboardingLogout resume={number} />}
     onBack={() => draft.index ? navigate(draft.index - 1) : onClose()}
-    onNext={next} disabled={!rows.length} loading={saving} nextLabel={phase === 'importance' ? 'Save' : 'Next'}
-    progressPercent={rows.length ? 100 * (draft.index + 1) / phases.length : 0}>
+    onNext={next} disabled={!rows.length} loading={saving} nextLabel={singlePage || (rows.length && phase === 'importance') ? 'Save' : 'Next'}
+    progressPercent={singlePage ? null : rows.length ? 100 * (draft.index + 1) / phases.length : 0}>
     <div className="mx-auto w-full min-w-0 max-w-[100%] sm:max-w-[640px] md:max-w-[630px] lg:max-w-[792px]">
-      <OnboardingTitle step={stepName.startsWith('Question ') ? stepName : `${number}. ${stepName}`} question={heading} questionKey={groupQuestion ? phase : `${phase}-${selected?.id || 'none'}`} />
+      {!rows.length && !error && <QuestionSkeleton />}
       {!!rows.length && <>
+        {!singlePage && <QuestionHeading key={phase} number={number}
+          question={phase === 'importance' ? importanceQuestion : phase === 'span' ? matchQuestion : meQuestion}
+          subtext={phase !== 'importance' && showsPickAnySubtext(number) ? PICK_ANY_SUBTEXT : undefined} />}
+        {singlePage && <div className="space-y-8 sm:space-y-10">
+          {!only.skipMatch && <section aria-label="Ideal match">
+            <QuestionHeading number={number} question={matchQuestion} />
+            {matchSlider(only)}
+          </section>}
+          {!only.skipMe && <section aria-label="Me">
+            <QuestionHeading as={only.skipMatch ? 'h1' : 'h2'} number={only.skipMatch ? number : undefined} question={meQuestion} />
+            {meSlider(only)}
+          </section>}
+          <QuestionHeading as="h2" question={importanceQuestion} />
+        </div>}
         {phase !== 'importance' && chips && (
           <div className={`flex min-w-0 flex-wrap justify-center gap-2 ${ANSWER_SLIDER_ROW_WIDTH}`}>{eligible.map(q => {
-            const active = selected?.id === q.id;
-            const saved = phase === 'span' ? narrowed(q) : q.me !== null;
+            const active = binary ? picked(q) : selected?.id === q.id;
+            const saved = binary ? active : phase === 'span' ? narrowed(q) : q.me !== null;
             const width = number === DIET ? 'w-[calc((100%-1rem)/3)]' : 'w-[calc((100%-0.5rem)/2)] md:w-[calc((100%-1rem)/3)]';
             const shape = `flex min-h-9 ${width} cursor-pointer items-center justify-center rounded-full px-2.5 py-1.5 text-center text-sm font-semibold leading-snug transition-colors`;
-            return <button key={q.id} type="button" aria-pressed={saved} aria-expanded={active}
+            return <button key={q.id} type="button" aria-pressed={saved} aria-expanded={binary ? undefined : active}
               className={saved && !active ? `${shape} bg-white text-purple-900 shadow-sm` : `${shape} ring-1 transition-colors ${active ? 'bg-gradient-to-br from-purple-600 to-purple-900 text-white shadow-sm ring-purple-700' : 'bg-white text-purple-900/70 ring-purple-200 hover:ring-purple-400'}`}
               style={saved && !active ? { border: '1px solid transparent', background: 'linear-gradient(#fff, #fff) padding-box, linear-gradient(to bottom right, #9333ea, #581c87) border-box' } : undefined}
-              onClick={() => update(q.id, { [phase]: active ? null : q[phase] ?? (phase === 'span' ? fullRange(q) : q.stops[Math.floor(q.stops.length / 2)]) }, active ? '' : q.id)}>{q.name || q.text}</button>;
+              onClick={() => binary ? pick(other => other.id === q.id ? !active : picked(other)) : update(q.id, { [phase]: active ? null : q[phase] ?? (phase === 'span' ? fullRange(q) : middleStop(q)) }, active ? '' : q.id)}>{q.name || q.text}</button>;
           })}</div>
         )}
         {phase !== 'importance' && chips && (
@@ -276,30 +333,25 @@ export default function LiveQuestionEditor({ number, onboarding = false, preview
             )}
           </div>
         )}
-        {phase !== 'importance' && chips && <SliderDrawer open={Boolean(selected)} question={selected}>
-          {(shown) => phase === 'span'
-            ? <MatchRangeSlider question={shown} span={shown.span || fullRange(shown)} onChange={span => update(shown.id, { span })} />
-            : <AnswerSliderRow hideRowLabel label={shown.text} labels={questionLabels(shown)} value={shown.me ?? shown.stops[Math.floor(shown.stops.length / 2)]} onChange={me => update(shown.id, { me })} />}
+        {phase !== 'importance' && chips && !binary && <SliderDrawer open={Boolean(selected)} question={selected}>
+          {(shown) => phase === 'span' ? matchSlider(shown) : meSlider(shown)}
         </SliderDrawer>}
         {phase !== 'importance' && !chips && selected && <div key={phase + selected.id} className={`${animations.slide} mt-1`}>
-          {phase === 'span'
-            ? <MatchRangeSlider question={selected} span={selected.span || fullRange(selected)} onChange={span => update(selected.id, { span })} />
-            : <AnswerSliderRow hideRowLabel label={selected.text} labels={questionLabels(selected)} value={selected.me ?? selected.stops[Math.floor(selected.stops.length / 2)]} onChange={me => update(selected.id, { me })} />}
+          {phase === 'span' ? matchSlider(selected) : meSlider(selected)}
         </div>}
         {phase === 'importance' && ref && <>
           <ImportanceBlock showHeading={false} value={ref.importance} onChange={importance => patchSelected({ importance })} />
           <NoteField value={ref.note} onChange={note => patchSelected({ note })} />
-          {/* Answer settings sit with the note in one card: a single row on mandatory
-              questions (Share), two on optional ones (Share, Required for me). */}
-          {!onboarding && <div className={`mt-4 divide-y divide-purple-100 rounded-xl border border-purple-200 bg-white ${ANSWER_SLIDER_ROW_WIDTH}`}>
+          {/* Optional questions only: mandatory answers are always shared and required. */}
+          {optional && !onboarding && <div className={`mt-4 divide-y divide-purple-100 rounded-xl border border-purple-200 bg-white ${ANSWER_SLIDER_ROW_WIDTH}`}>
             <SettingSwitch label="Share my answer" checked={ref.shared} onChange={shared => patchSelected({ shared })}
               help="Show your answer to this question on your profile. Turn it off to keep it private; it still counts toward your matches." />
-            {number >= FIRST_OPTIONAL_QUESTION_NUMBER && <SettingSwitch label="Required for me" checked={ref.required} onChange={required => patchSelected({ required })}
-              help="Only match with people who have answered this question." />}
+            <SettingSwitch label="Required for me" checked={ref.required} onChange={required => patchSelected({ required })}
+              help="Mark this as a must-answer. In Results, My Required only shows people who have answered every question you require." />
           </div>}
         </>}
       </>}
-      {!onboarding && number >= FIRST_OPTIONAL_QUESTION_NUMBER && rows.some(q => q.me !== null || q.active) && (
+      {!onboarding && optional && rows.some(q => q.me !== null || q.active) && (
         <button type="button" disabled={saving} className={`mt-6 block text-center text-sm font-semibold text-gray-500 hover:text-red-700 ${ANSWER_SLIDER_ROW_WIDTH}`}
           onClick={async () => {
             setSaving(true);

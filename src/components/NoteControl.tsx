@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 
+import { NOTE_PLACEHOLDER } from '@/constants/mandatoryQuestions';
 import CharCounter from '@/components/CharCounter';
 import { isOverLimit, overLimitMessage } from '@/utils/textLimits';
 import { MAX_ANSWER_NOTE_CHARS } from '@/services/api';
@@ -127,7 +128,7 @@ export default function NoteControl({
               autoFocus
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
-              placeholder="Type your note..."
+              placeholder={NOTE_PLACEHOLDER}
               rows={4}
               aria-invalid={overLimit}
               className={`w-full resize-none rounded-xl border p-3 text-sm text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-1 ${

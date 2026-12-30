@@ -5,7 +5,7 @@ import { useRef, useState, type KeyboardEvent } from 'react';
 import AnswerSliderRow, { ANSWER_SLIDER_ROW_WIDTH } from '@/components/AnswerSliderRow';
 import OnboardingShell, { OnboardingTitle } from '@/components/OnboardingShell';
 import { IMPORTANCE_LABELS } from '@/constants/answerLabels';
-import { ETHNICITY } from '@/constants/mandatoryQuestions';
+import { ETHNICITY, NOTE_PLACEHOLDER } from '@/constants/mandatoryQuestions';
 import { getAnswerValueFromPercentage, getAnswerValuePosition } from '@/utils/answerValues';
 
 type Variant = 'chips' | 'steps' | 'rows' | 'solid-steps' | 'solid-note';
@@ -259,7 +259,7 @@ export function NoteField({ value, onChange }: { value: string; onChange: (value
       maxLength={160}
       rows={3}
       aria-label="Add a note"
-      placeholder="Add a note"
+      placeholder={NOTE_PLACEHOLDER}
       className={`mt-2 block resize-none rounded-xl border border-purple-200 bg-white px-3 py-2 text-sm text-gray-800 outline-none focus:border-purple-400 ${ANSWER_SLIDER_ROW_WIDTH}`}
     />
   );

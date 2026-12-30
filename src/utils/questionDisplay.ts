@@ -23,45 +23,61 @@ interface DisplayQuestion {
  * you?".
  *
  * Everything else is a single question, and its "title" is only ever a category label that
- * restates the prompt. Those used to render as "13. Want Kids" above "Do you want kids?";
- * now the prompt *is* the heading, so a split question reads "13. Do you want kids?" — the
+ * restates the prompt. Those used to render as "16. Want Kids" above "Do you want children?";
+ * now the prompt *is* the heading, so a split question reads "16. Do you want children?" — the
  * same shape a plain question already had ("25. How good is this website?").
  */
 const isGrouped = (question?: DisplayQuestion | null): boolean =>
   question?.question_type === 'grouped';
 
+const AUXILIARIES: Record<string, string> = {
+  do: 'does', are: 'is', have: 'has', were: 'was',
+  did: 'did', would: 'would', could: 'could', can: 'can', will: 'will', should: 'should',
+};
+const matchCase = (source: string, text: string) =>
+  /^[A-Z]/.test(source) ? text.charAt(0).toUpperCase() + text.slice(1) : text;
+/** Words that put a following "you" in subject position ("if you could", "who you are"). */
+const BEFORE_SUBJECT = /\b(?:if|when|who|what|than|how|once|whether|because|where|person|life|believe|feel like)\s+$/i;
+
+/** Second person to "they", for the words around the one place that names the ideal match. */
+const toThey = (text: string) =>
+  text
+    .replace(/\byou're\b/gi, word => matchCase(word, "they're"))
+    .replace(/\byou've\b/gi, word => matchCase(word, "they've"))
+    .replace(/\byourself\b/gi, 'themselves')
+    .replace(/\byours\b/gi, 'theirs')
+    .replace(/\byour\b/gi, word => matchCase(word, 'their'))
+    .replace(/\byou\b/gi, (word, offset: number, whole: string) => {
+      const before = whole.slice(0, offset);
+      if (/\bI love $/.test(before)) return word;
+      // "more space than you?" compares; "who you are" has a verb of its own.
+      const hasVerb = /^\s+\w/.test(whole.slice(offset + word.length));
+      return matchCase(word, hasVerb && BEFORE_SUBJECT.test(before) ? 'they' : 'them');
+    });
+
 /**
- * The stored prompt is the Me wording. This rephrases it so it is clearly about
- * the person you want, for the moment that slider is the one being answered.
+ * The stored prompt is the Me wording. This rephrases it so it is clearly about the person
+ * you want: the first "do you" (or "are you", "would you"…) names the ideal match and every
+ * other "you" becomes "they". A question that never addresses the reader, or that can't be
+ * turned around cleanly, is quoted instead so it never reads the same as the Me question.
  */
 export const idealMatchPrompt = (text: string) => {
   const trimmed = text.trim();
-  const rules: Array<[RegExp, string]> = [
-    [/^How strongly do you\b/i, 'How strongly does your ideal match'],
-    [/^How frequently do you\b/i, 'How frequently does your ideal match'],
-    [/^How often do you\b/i, 'How often does your ideal match'],
-    [/^How important is (.+?) in your life\??$/i, "How important is $1 in your ideal match's life?"],
-    [/^Do you\b/i, 'Does your ideal match'],
-    [/^What (.+?) do you identify with\??$/i, 'What $1 does your ideal match identify with?'],
-    [/^What is your\b/i, "What is your ideal match's"],
-    [/^What's your\b/i, "What's your ideal match's"],
-    [/^Which (.+?) best describes you\??$/i, 'Which $1 best describes your ideal match?'],
-    [/^What (.+?) best describes you\??$/i, 'What $1 best describes your ideal match?'],
-    [/^Does (.+?) best describe you\??$/i, 'Does $1 best describe your ideal match?'],
-    [/^To what extent does (.+?) describe you\??$/i, 'To what extent does $1 describe your ideal match?'],
-    [/^Which (.+?) do you\b/i, 'Which $1 does your ideal match'],
-    // Member-written questions ("How much do you like rivers?") follow looser patterns.
-    [/^How (\w+) do you\b/i, 'How $1 does your ideal match'],
-    [/^What do you\b/i, 'What does your ideal match'],
-    [/^Are you\b/i, 'Is your ideal match'],
-    [/^Have you\b/i, 'Has your ideal match'],
-    [/^Did you\b/i, 'Did your ideal match'],
-    [/^(Would|Could|Can|Will) you\b/i, '$1 your ideal match'],
-  ];
-  for (const [pattern, replacement] of rules) {
-    if (pattern.test(trimmed)) return trimmed.replace(pattern, replacement);
+  if (!trimmed) return trimmed;
+  const quoted = `How would your ideal match answer: “${trimmed}”`;
+
+  const direct = trimmed.match(/\b(do|are|have|were|did|would|could|can|will|should) you\b(?!')/i);
+  if (direct?.index !== undefined) {
+    const auxiliary = matchCase(direct[1], AUXILIARIES[direct[1].toLowerCase()]);
+    return `${toThey(trimmed.slice(0, direct.index))}${auxiliary} your ideal match${toThey(trimmed.slice(direct.index + direct[0].length))}`;
   }
-  return trimmed;
+
+  const first = trimmed.match(/\b(your|you)\b(?!')/i);
+  if (first?.index === undefined) return quoted;
+  const before = trimmed.slice(0, first.index);
+  const possessive = first[1].toLowerCase() === 'your';
+  if (/\byou'/i.test(before) || (!possessive && (!before || BEFORE_SUBJECT.test(before)))) return quoted;
+  return `${before}your ideal match${possessive ? "'s" : ''}${toThey(trimmed.slice(first.index + first[0].length))}`;
 };
 
 /** Keep a leading question number, and rephrase only the prompt after it. */
@@ -78,8 +94,8 @@ export const getQuestionPrompt = (
 ): string => {
   const number = Number(questionNumber);
   return (
-    question?.group_name_text?.trim() ||
     MANDATORY_QUESTION_PROMPTS[number] ||
+    question?.group_name_text?.trim() ||
     question?.text?.trim() ||
     ''
   );
@@ -104,7 +120,7 @@ export const getQuestionTitle = (
   return getQuestionPrompt(questionNumber, question) || MANDATORY_QUESTION_TITLES[number] || '';
 };
 
-/** The heading with its number, e.g. `13. Do you want kids?`. */
+/** The heading with its number, e.g. `16. Do you want children?`. */
 export const getQuestionHeading = (
   questionNumber?: number | null,
   question?: DisplayQuestion | null
